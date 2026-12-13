@@ -1,6 +1,6 @@
 //bump this when you change any file, so phones get the update
-const V='fatloss-v1';
-const FILES=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
+const V='fatloss-v4';
+const FILES=['./','index.html','manifest.json','icon-192.png','icon-512.png','fonts/anton.woff2','fonts/courier-400.woff2','fonts/courier-700.woff2'];
 
 //save app files for offline use
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)));self.skipWaiting()});

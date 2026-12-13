@@ -2,151 +2,308 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fat loss tracker</title>
-<meta name="claude:search" content="A personal fat-loss tracker built for a phone. Log meals with one tap by portion size, optionally add a food photo, and track weight trend, waist, daily steps and three simple habits. The daily calorie target adjusts weekly from the weight trend. Similar to a calorie counter or diet journal.">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#d9402a">
+<meta name="theme-color" content="#2b1b13">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbf7f2,#141210);--ink:light-dark(#1a1614,#f3ede6);--mut:light-dark(#6b625b,#a99f95);--card:light-dark(#fff,#1f1c19);--line:light-dark(#e8e0d6,#36302a);--acc:#d9402a;--sup:light-dark(#0e5a5a,#5cbcb1)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@font-face{font-family:Anton;src:url(fonts/anton.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Courier Prime;src:url(fonts/courier-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Courier Prime;font-weight:700;src:url(fonts/courier-700.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--board:#2b1b13;--board2:#3d2a1f;--line:#5a4334;--mustard:#f2a900;--ketchup:#d62718;--lettuce:#3f8f3a;--paper:#faf7f0;--ink:#2b1b13;--soft:#c9b8aa;--tabh:64px;--safe:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Roboto,sans-serif;overflow-x:clip}
-main{max-width:560px;margin:0 auto;padding:16px 16px 64px}
-h2{font-size:21px;margin:30px 0 10px;line-height:1.1}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px}
-button,input,select{font:inherit;font-size:16px;color:inherit}
-button{min-height:44px;border:0;border-radius:12px;background:var(--line);padding:0 14px;cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;width:100%}
-.mut{color:var(--mut);font-size:14px}.go{background:var(--sup);color:#fff;font-weight:600}
+html,body{height:100%}
+body{margin:0;background:var(--board);color:#fff;font:16px/1.45 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+.disp{font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400;letter-spacing:.01em}
+.screen{position:fixed;inset:0 0 calc(var(--tabh) + var(--safe)) 0;overflow-y:auto;padding:16px 16px 24px;max-width:600px;margin:0 auto}
+.screen[hidden]{display:none}
+h1{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:40px;line-height:1.05;margin:4px 0 14px}
+.note{color:var(--soft);font-size:14px;margin:6px 0 0}
+input{min-height:48px;border:2px solid var(--line);border-radius:10px;background:var(--board);padding:0 12px;width:100%;font-size:18px}
+select{min-height:48px;border:2px solid var(--line);border-radius:10px;background:var(--board);padding:0 10px;width:100%;font-size:16px}
+.btn{min-height:48px;border-radius:10px;background:var(--mustard);color:var(--ink);font-weight:700;padding:0 18px}
+.btn.ghost{background:transparent;color:#fff;border:2px solid var(--soft)}
 .row{display:flex;gap:10px;align-items:center}.row>input{flex:1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<main>
 
+<!-- order: the menu board -->
 <style>
-.hero{background:var(--acc);color:#fff;border-radius:20px;padding:20px}
-.hero h1{font-size:15px;font-weight:600;margin:0;opacity:.92}
-.big{font-size:68px;font-weight:800;line-height:1;margin-top:6px}
-.bar{height:10px;background:rgba(255,255,255,.3);border-radius:9px;overflow:hidden;margin:14px 0 4px}
-.bar i{display:block;height:100%;width:0;background:#fff}
-.glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.glance div{background:rgba(0,0,0,.16);border-radius:12px;padding:8px 10px}
-.glance span{font-size:13px;opacity:.92;display:block}.glance b{font-size:18px}
-#status{font-size:14px;margin-top:10px;min-height:1.5em}
+.band{background:var(--mustard);color:var(--ink);border-radius:18px;padding:14px 18px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.band.over{background:var(--ketchup);color:#fff}
+.band .num{font-size:64px;line-height:.95}
+.band .lbl{font-weight:700;font-size:15px}
+.band .side{text-align:right;font-size:14px;font-weight:600;line-height:1.3}
+.snap{margin-top:12px;width:100%;display:flex;align-items:center;gap:14px;background:var(--ketchup);color:#fff;border-radius:18px;padding:12px 16px;text-align:left}
+.snap svg{width:52px;height:52px;flex:none}
+.snap b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:28px;display:block;line-height:1.05}
+.snap span{font-size:14px;opacity:.9}
+.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.item{position:relative;background:#fff;color:var(--ink);border-radius:18px;padding:10px 12px 12px;text-align:left;min-height:126px;display:flex;flex-direction:column;justify-content:flex-end}
+.item svg{width:58px;height:58px;position:absolute;top:10px;left:10px}
+.item b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:27px;line-height:1}
+.item span{font-size:13px;color:#6d5a4c;line-height:1.25;margin-top:2px}
+.tag{position:absolute;top:10px;right:10px;background:var(--mustard);color:var(--ink);font-weight:800;font-size:14px;border-radius:99px;padding:3px 9px}
+.item.junk .tag{background:var(--ketchup);color:#fff}
+.item:active,.snap:active{transform:scale(.97)}
 </style>
-<div class="hero">
-  <h1 id="dayLbl">Today</h1>
-  <div class="big" id="left">–</div>
-  <div id="leftLbl">kcal left today</div>
-  <div class="bar"><i id="barFill"></i></div>
-  <div class="glance">
-    <div><span>Weight trend</span><b id="gW">–</b></div>
-    <div><span>Steps</span><b id="gS">–</b></div>
-    <div><span>Habits</span><b id="gH">–</b></div>
+<section class="screen" id="s-order" aria-label="Order">
+  <div class="band" id="band">
+    <div><div class="num disp" id="left">–</div><div class="lbl" id="leftLbl">kcal left today</div></div>
+    <div class="side" id="bandSide"></div>
   </div>
-  <div id="status">Loading your data…</div>
-</div>
 
-<style>
-.sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.sizes button{min-height:66px;background:var(--card);border:2px solid var(--line);text-align:left;padding:8px 12px}
-.sizes b{display:block;font-size:17px}.sizes span{font-size:13px;color:var(--mut)}
-.sizes .junk{border-color:var(--acc)}
-.sizes .row button{min-height:52px;background:var(--sup);border:0;color:#fff;font-weight:600;padding:0 16px}
-#meals{list-style:none;padding:0;margin:14px 0 0}
-#meals li{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-#meals img,#meals .ph{width:52px;height:52px;border-radius:10px;flex:none}
-#meals img{object-fit:cover}
-#meals .ph{background:var(--line);font-size:12px;color:var(--mut);padding:0;min-height:0}
-#meals .t{flex:1}#meals .del{min-height:40px;font-size:14px;padding:0 10px}
-</style>
-<h2>Log a meal</h2>
-<p class="mut">One tap, rough is fine. Tap the grey box on a meal to add a photo.</p>
-<div class="sizes" id="sizes">
-  <button data-k="300" data-s="Small"><b>Small</b><span>~300 · snack, light meal</span></button>
-  <button data-k="600" data-s="Medium"><b>Medium</b><span>~600 · normal plate</span></button>
-  <button data-k="900" data-s="Big"><b>Big</b><span>~900 · large plate, seconds</span></button>
-  <button data-k="1200" data-s="Junk" class="junk"><b>Junk</b><span>~1200 · fast food, fried, takeout</span></button>
-  <button data-k="150" data-s="Sugary drink"><b>Sugary drink</b><span>~150 · bubble tea, soda, latte</span></button>
-  <div class="row"><input id="ck" type="number" inputmode="numeric" placeholder="kcal" aria-label="Custom calories"><button id="ckBtn" class="go">Add</button></div>
-</div>
-<ul id="meals"></ul>
-<input type="file" id="pic" accept="image/*" capture="environment" hidden>
+  <button class="snap" id="snapBtn">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="18" width="52" height="36" rx="7" fill="#fff"/><path d="M22 18l4-7h12l4 7z" fill="#fff"/><circle cx="32" cy="36" r="12" fill="#d62718"/><circle cx="32" cy="36" r="7" fill="#fff"/><circle cx="49" cy="26" r="2.5" fill="#d62718"/></svg>
+    <div><b>Snap a meal</b><span>Photo first, then pick the size</span></div>
+  </button>
 
-<style>
-.habs{display:grid;gap:8px}
-.habs button{text-align:left;background:var(--bg);border:2px solid var(--line);font-weight:600}
-.habs button[aria-pressed=true]{background:var(--sup);border-color:var(--sup);color:#fff}
-</style>
-<h2>Daily moves</h2>
-<div class="card">
-  <div class="habs" id="habs">
-    <button aria-pressed="false" data-i="0">No sugary drinks</button>
-    <button aria-pressed="false" data-i="1">Ate a home-cooked meal</button>
-    <button aria-pressed="false" data-i="2">No fried food</button>
+  <div class="menu" id="menu">
+    <button class="item" data-k="300" data-s="Small">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 18c-8-6-22-2-22 14 0 16 10 26 16 26 3 0 4-2 6-2s3 2 6 2c6 0 16-10 16-26 0-16-14-20-22-14z" fill="#d62718"/><path d="M32 18c0-5 2-9 5-11" stroke="#2b1b13" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M34 13c4-6 12-6 14-3-3 4-9 6-14 3z" fill="#3f8f3a"/></svg>
+      <span class="tag">300</span><b>Small</b><span>Snack, light meal</span>
+    </button>
+    <button class="item" data-k="600" data-s="Medium">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="40" rx="28" ry="14" fill="#e9e1d8"/><ellipse cx="32" cy="38" rx="20" ry="9" fill="#fff" stroke="#e9e1d8" stroke-width="2"/><path d="M16 37c2-9 13-12 18-8 3-4 12-3 14 6-8 4-24 5-32 2z" fill="#f2a900"/><circle cx="26" cy="31" r="4" fill="#3f8f3a"/><circle cx="38" cy="30" r="3.5" fill="#d62718"/></svg>
+      <span class="tag">600</span><b>Medium</b><span>Normal plate</span>
+    </button>
+    <button class="item" data-k="900" data-s="Big">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="22" width="56" height="34" rx="6" fill="#2b1b13"/><rect x="8" y="26" width="24" height="26" rx="3" fill="#f2a900"/><rect x="35" y="26" width="21" height="12" rx="3" fill="#3f8f3a"/><rect x="35" y="41" width="21" height="11" rx="3" fill="#d62718"/><circle cx="15" cy="33" r="3" fill="#fff"/><circle cx="23" cy="42" r="3" fill="#fff"/></svg>
+      <span class="tag">900</span><b>Big</b><span>Large plate, seconds</span>
+    </button>
+    <button class="item junk" data-k="1200" data-s="Junk">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 30c0-12 11-20 24-20s24 8 24 20z" fill="#f2a900"/><circle cx="24" cy="19" r="1.6" fill="#fff"/><circle cx="34" cy="16" r="1.6" fill="#fff"/><circle cx="42" cy="22" r="1.6" fill="#fff"/><path d="M6 33c4-3 8 3 13 0s8 3 13 0 8 3 13 0 9 3 13 0v4H6z" fill="#3f8f3a"/><rect x="7" y="37" width="50" height="9" rx="4.5" fill="#6b3a20"/><path d="M8 48h48c0 6-5 8-10 8H18c-5 0-10-2-10-8z" fill="#f2a900"/></svg>
+      <span class="tag">1200</span><b>Junk</b><span>Fast food, fried, takeout</span>
+    </button>
+    <button class="item" data-k="150" data-s="Sugary drink">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M36 4l-4 16" stroke="#2b1b13" stroke-width="4" stroke-linecap="round"/><rect x="16" y="18" width="32" height="7" rx="3" fill="#2b1b13"/><path d="M19 25h26l-4 33H23z" fill="#d62718"/><path d="M21 35h22l-1 9H22z" fill="#f2a900"/></svg>
+      <span class="tag">150</span><b>Drink</b><span>Bubble tea, soda, latte</span>
+    </button>
+    <button class="item" id="customBtn">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="6" width="44" height="52" rx="8" fill="#2b1b13"/><rect x="16" y="12" width="32" height="10" rx="3" fill="#f2a900"/><g fill="#fff"><rect x="16" y="27" width="8" height="7" rx="2"/><rect x="28" y="27" width="8" height="7" rx="2"/><rect x="40" y="27" width="8" height="7" rx="2"/><rect x="16" y="38" width="8" height="7" rx="2"/><rect x="28" y="38" width="8" height="7" rx="2"/><rect x="40" y="38" width="8" height="7" rx="2"/></g><rect x="16" y="49" width="32" height="5" rx="2" fill="#d62718"/></svg>
+      <span class="tag">?</span><b>Custom</b><span>Type the kcal</span>
+    </button>
   </div>
-  <label class="mut" for="steps" style="display:block;margin-top:14px">Steps today (copy from your phone's health app)</label>
-  <div class="row"><input id="steps" type="number" inputmode="numeric" placeholder="0"><span class="mut" id="stepGoal">goal –</span></div>
-</div>
+</section>
 
+<!-- today: the receipt -->
 <style>
-#chart{width:100%;height:170px;display:block;margin-top:8px}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#weekly{border-left:4px solid var(--sup)}
+.receipt{--s:9px;background:var(--paper);color:var(--ink);font-family:"Courier Prime","Courier New",monospace;font-size:15px;padding:18px 16px calc(18px + var(--s));border-radius:4px 4px 0 0;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/calc(2*var(--s)) 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/calc(2*var(--s)) 100%}
+.receipt .head{text-align:center;line-height:1.35}
+.receipt .head b{font-size:19px}
+.dash{border:0;border-top:2px dashed #b9ab9d;margin:12px 0}
+.lines{list-style:none;margin:0;padding:0}
+.lines li{display:flex;align-items:center;gap:8px;padding:5px 0}
+.lines .nm{flex:1}
+.lines .k{font-weight:700}
+.lines img{width:40px;height:40px;object-fit:cover;border-radius:4px;flex:none}
+.lines .x{width:40px;height:40px;border-radius:6px;flex:none;color:#8a7a6d;font-size:22px;line-height:1}
+.lines .cam{width:40px;height:40px;border:2px dashed #c9bbae;border-radius:6px;flex:none;color:#8a7a6d;display:grid;place-items:center}
+.lines .cam svg{width:22px;height:22px}
+.tot{display:flex;justify-content:space-between;padding:2px 0}
+.tot.big{font-size:20px;font-weight:700}
+.empty{text-align:center;color:#7a6a5d;padding:10px 0}
+.extras{margin-top:20px}
+.extras h2{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:26px;margin:0 0 10px}
+.chips{display:grid;gap:8px}
+.chip{min-height:50px;border-radius:12px;border:2px solid var(--line);text-align:left;padding:0 14px;font-weight:600;display:flex;align-items:center;gap:10px}
+.chip i{width:22px;height:22px;border-radius:50%;border:2px solid var(--soft);flex:none;font-style:normal;display:grid;place-items:center;font-size:14px}
+.chip[aria-pressed=true]{background:var(--lettuce);border-color:var(--lettuce)}
+.chip[aria-pressed=true] i{background:#fff;border-color:#fff;color:var(--lettuce)}
+.meter{height:10px;border-radius:9px;background:var(--board2);overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;width:0;background:var(--mustard)}
 </style>
-<h2>Body</h2>
-<div class="card">
-  <div class="two">
-    <div><label class="mut" for="kg">Weight (kg)</label><div class="row"><input id="kg" type="number" step="0.1" inputmode="decimal"><button id="kgBtn" class="go">Save</button></div></div>
-    <div><label class="mut" for="waist">Waist (cm), weekly</label><div class="row"><input id="waist" type="number" step="0.5" inputmode="decimal"><button id="waistBtn" class="go">Save</button></div></div>
+<section class="screen" id="s-today" aria-label="Today" hidden>
+  <h1>Today's receipt</h1>
+  <div class="receipt">
+    <div class="head"><b>Fat loss kitchen</b><br><span id="rDate"></span></div>
+    <hr class="dash">
+    <ul class="lines" id="lines"></ul>
+    <hr class="dash">
+    <div class="tot"><span>Eaten</span><span id="rEat">0</span></div>
+    <div class="tot"><span>Daily target</span><span id="rTg">–</span></div>
+    <div class="tot big"><span id="rLeftLbl">Left</span><span id="rLeft">–</span></div>
   </div>
-  <p class="mut" id="waistInfo"></p>
-  <svg id="chart" role="img" aria-label="Weight over the last 60 days"></svg>
-  <p class="mut">Dots are weigh-ins, the line is the 7-day average. Salty days make the dots jump; trust the line.</p>
-</div>
-<div class="card" id="weekly">
-  <b>Weekly check</b>
-  <p id="wkTxt" class="mut">–</p>
-  <button id="wkBtn" class="go" hidden>Apply</button>
-</div>
+  <div class="extras">
+    <h2>Extras</h2>
+    <div class="chips" id="habs">
+      <button class="chip" aria-pressed="false" data-i="0"><i></i>No sugary drinks</button>
+      <button class="chip" aria-pressed="false" data-i="1"><i></i>Ate a home-cooked meal</button>
+      <button class="chip" aria-pressed="false" data-i="2"><i></i>No fried food</button>
+    </div>
+    <label class="note" for="steps" style="display:block;margin-top:16px">Steps today, from your phone's health app</label>
+    <div class="row" style="margin-top:6px"><input id="steps" type="number" inputmode="numeric" placeholder="0"><span class="note" id="stepGoal" style="margin:0;white-space:nowrap">of 8,000</span></div>
+    <div class="meter"><i id="stepBar"></i></div>
+  </div>
+</section>
 
+<!-- body: weight, waist, weekly check -->
 <style>
-details{margin-top:30px}summary{font-size:21px;font-weight:800;cursor:pointer;min-height:44px}
-.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.form label{font-size:14px;color:var(--mut)}
+.card{background:var(--board2);border-radius:16px;padding:16px;margin-top:12px}
+.trend{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.trend .disp{font-size:52px;line-height:1}
+#chart{width:100%;height:160px;display:block;margin-top:10px}
+.wk{background:var(--mustard);color:var(--ink)}
+.wk .btn{background:var(--ink);color:#fff;margin-top:10px}
+.wk h2,.card h2{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;margin:0 0 6px}
+.wk p{margin:0}
 </style>
-<details id="setup">
-  <summary>Your stats</summary>
+<section class="screen" id="s-body" aria-label="Body" hidden>
+  <h1>Body</h1>
   <div class="card">
+    <div class="trend"><span class="disp" id="bW">–</span><span id="bRate" class="note" style="margin:0"></span></div>
+    <svg id="chart" role="img" aria-label="Weight over the last 60 days"></svg>
+    <p class="note">Dots are weigh-ins, the yellow line is your 7-day average. Salty days make dots jump; trust the line.</p>
+    <label class="note" for="kg" style="display:block;margin-top:12px">Today's weight (kg), morning is best</label>
+    <div class="row" style="margin-top:6px"><input id="kg" type="number" step="0.1" inputmode="decimal"><button class="btn" id="kgBtn">Save weight</button></div>
+  </div>
+  <div class="card wk">
+    <h2>Weekly check</h2>
+    <p id="wkTxt">–</p>
+    <button class="btn" id="wkBtn" hidden>Apply</button>
+  </div>
+  <div class="card">
+    <h2>Waist</h2>
+    <p class="note" id="waistInfo" style="margin:0 0 8px"></p>
+    <div class="row"><input id="waist" type="number" step="0.5" inputmode="decimal" aria-label="Waist in cm" placeholder="cm"><button class="btn" id="waistBtn">Save waist</button></div>
+  </div>
+</section>
+
+<!-- me: stats and backup -->
+<style>
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form label,.aiform label{font-size:14px;color:var(--soft);display:grid;gap:4px}
+.aiform{display:grid;gap:10px}
+.aiform input{font-size:16px}
+</style>
+<section class="screen" id="s-me" aria-label="Me" hidden>
+  <h1>Me</h1>
+  <div class="card">
+    <h2>Your stats</h2>
     <div class="form">
       <label>Sex<select id="sSex"><option value="m">Male</option><option value="f">Female</option></select></label>
       <label>Age<input id="sAge" type="number" inputmode="numeric"></label>
       <label>Height (cm)<input id="sH" type="number" inputmode="numeric"></label>
       <label>Weight (kg)<input id="sW" type="number" step="0.1" inputmode="decimal"></label>
-      <label>Daily activity<select id="sAct"><option value="1.2">Mostly sitting</option><option value="1.375">Some walking</option><option value="1.55">Active job / training</option></select></label>
+      <label>Daily activity<select id="sAct"><option value="1.2">Mostly sitting</option><option value="1.375">Some walking</option><option value="1.55">Active job or training</option></select></label>
       <label>Steps goal<input id="sG" type="number" inputmode="numeric" value="8000"></label>
     </div>
-    <p class="mut" id="calcInfo">Start target = your daily burn minus 500 kcal (about 0.5 kg a week). The weekly check then fine-tunes it from your weight trend.</p>
-    <button id="sBtn" class="go">Save stats</button>
+    <p class="note" id="calcInfo">Your starting target is your daily burn minus 500 kcal, about 0.5 kg a week. The weekly check fine-tunes it from your weight trend.</p>
+    <button class="btn" id="sBtn" style="margin-top:12px;width:100%">Save stats</button>
   </div>
-</details>
-
-<details>
-  <summary>Backup</summary>
   <div class="card">
-    <p class="mut">Everything is saved on this phone only. Clearing Chrome data or uninstalling deletes it, so download a backup now and then.</p>
-    <div class="row"><button id="bkBtn" class="go">Download backup</button><button id="rsBtn">Restore</button></div>
+    <h2>Photo AI</h2>
+    <p class="note" style="margin:0 0 10px">Optional. When it's on, Snap suggests the food and calories. Paste your Cloudflare Worker link and app code. Both stay on this phone, never in your repo.</p>
+    <div class="aiform">
+      <label>Worker link<input id="aiUrl" type="url" inputmode="url" placeholder="https://fatloss-ai.yourname.workers.dev" autocomplete="off"></label>
+      <label>App code<input id="aiCode" type="password" autocomplete="off"></label>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="aiSave" style="flex:1">Turn on</button><button class="btn ghost" id="aiOff" style="flex:1">Turn off</button></div>
+    <p class="note" id="aiState"></p>
+  </div>
+  <div class="card">
+    <h2>Backup</h2>
+    <p class="note" style="margin:0 0 10px">Everything is saved on this phone only. Clearing Chrome data or uninstalling deletes it, so download a backup every few weeks.</p>
+    <div class="row"><button class="btn" id="bkBtn" style="flex:1">Download backup</button><button class="btn ghost" id="rsBtn" style="flex:1">Restore backup</button></div>
     <input type="file" id="rsFile" accept="application/json,.json" hidden>
   </div>
-</details>
+</section>
 
-</main>
+<!-- bottom sheet: size after snap, or custom kcal -->
+<style>
+.scrim{position:fixed;inset:0;background:rgba(20,12,8,.6);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--paper);color:var(--ink);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + var(--safe));max-width:600px;margin:0 auto;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h2{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:30px;margin:0 0 12px}
+.sheet .prev{width:76px;height:76px;object-fit:cover;border-radius:12px;float:right;margin:-4px 0 6px 10px}
+.sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;clear:both}
+.sizes button{min-height:56px;border-radius:12px;background:#fff;border:2px solid #e5dccf;text-align:left;padding:0 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.sizes button span{font-weight:600;color:#7a6a5d}
+.aibox{clear:both;background:#fff;border:2px solid var(--mustard);border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:16px}
+.aibox .sure{color:#7a6a5d;font-size:14px}
+.aibox .btn{display:block;width:100%;margin-top:10px;background:var(--ketchup);color:#fff;font-size:17px}
+.sizes button.pick{border-color:var(--ketchup);background:#fff3f1}
+.sheet input{background:#fff;border-color:#e5dccf;color:var(--ink);font-size:24px}
+.sheet .cancel{width:100%;min-height:48px;margin-top:10px;color:#7a6a5d;font-weight:600}
+[hidden]{display:none!important}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sizeSheet" role="dialog" aria-modal="true" aria-labelledby="sizeTitle" hidden>
+  <img class="prev" id="prev" alt="Your meal photo">
+  <h2 id="sizeTitle">How big was it?</h2>
+  <div class="aibox" id="aiBox" role="status" hidden></div>
+  <div class="sizes" id="sizes">
+    <button data-k="300" data-s="Small">Small <span>300</span></button>
+    <button data-k="600" data-s="Medium">Medium <span>600</span></button>
+    <button data-k="900" data-s="Big">Big <span>900</span></button>
+    <button data-k="1200" data-s="Junk">Junk <span>1200</span></button>
+    <button data-k="150" data-s="Sugary drink">Drink <span>150</span></button>
+  </div>
+  <button class="cancel" data-close>Cancel</button>
+</div>
+<div class="sheet" id="kcalSheet" role="dialog" aria-modal="true" aria-labelledby="kcalTitle" hidden>
+  <h2 id="kcalTitle">How many kcal?</h2>
+  <div class="row"><input id="ck" type="number" inputmode="numeric" placeholder="e.g. 450" aria-label="Calories"><button class="btn" id="ckBtn">Add</button></div>
+  <button class="cancel" data-close>Cancel</button>
+</div>
+
+<!-- welcome: first launch only -->
+<style>
+.welcome{position:fixed;inset:0;z-index:30;background:var(--mustard);color:var(--ink);overflow-y:auto;padding:28px 20px calc(24px + var(--safe))}
+.welcome .in{max-width:520px;margin:0 auto}
+.welcome h1{font-size:52px;line-height:1;margin:0 0 10px}
+.welcome p{font-size:17px;margin:0 0 20px;max-width:34em}
+.welcome .form label{color:var(--ink);font-weight:600}
+.welcome input,.welcome select{background:#fff;border-color:#d99a00;color:var(--ink)}
+.welcome .btn{background:var(--ink);color:#fff;width:100%;min-height:56px;font-size:18px;margin-top:20px}
+.welcome .small{font-size:14px;margin:12px 0 0;opacity:.8}
+</style>
+<div class="welcome" id="welcome" hidden>
+  <div class="in">
+    <h1>Let's set your daily target</h1>
+    <p>Five quick answers. The app uses them to work out how much you burn a day, then aims 500 kcal under it.</p>
+    <div class="form">
+      <label>Sex<select id="wSex"><option value="m">Male</option><option value="f">Female</option></select></label>
+      <label>Age<input id="wAge" type="number" inputmode="numeric" placeholder="years"></label>
+      <label>Height (cm)<input id="wH" type="number" inputmode="numeric" placeholder="cm"></label>
+      <label>Weight (kg)<input id="wW" type="number" step="0.1" inputmode="decimal" placeholder="kg"></label>
+      <label style="grid-column:1/-1">Daily activity<select id="wAct"><option value="1.2">Mostly sitting</option><option value="1.375">Some walking</option><option value="1.55">Active job or training</option></select></label>
+    </div>
+    <button class="btn" id="wBtn">Start tracking</button>
+    <p class="small">Saved on this phone only. You can change these any time in Me.</p>
+  </div>
+</div>
+
+<!-- toast and tabs -->
+<style>
+.toast{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + var(--safe) + 30px);z-index:15;max-width:576px;margin:0 auto;background:var(--paper);color:var(--ink);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.toast span{flex:1}
+.toast button{min-height:44px;padding:0 14px;border-radius:10px;background:var(--ink);color:#fff;font-weight:700}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;height:calc(var(--tabh) + var(--safe));padding-bottom:var(--safe);background:var(--ink);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr)}
+.tabs .fab{align-self:start;justify-self:center;width:70px;height:70px;margin-top:-24px;border-radius:50%;background:var(--ketchup);border:5px solid var(--board);color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.tabs .fab svg{width:32px;height:32px}
+.tabs .fab:active{transform:scale(.94)}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--soft)}
+.tabs svg{width:26px;height:26px}
+.tabs button[aria-selected=true]{color:var(--mustard)}
+</style>
+<div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button id="undoBtn">Undo</button></div>
+<nav class="tabs" role="tablist" aria-label="Screens">
+  <button role="tab" aria-selected="true" data-tab="order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 11a8 6 0 0 1 16 0z"/><path d="M3 14h18"/><path d="M4 17h16a2 2 0 0 1-2 3H6a2 2 0 0 1-2-3z"/></svg>Order</button>
+  <button role="tab" aria-selected="false" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Today</button>
+  <button class="fab" id="fabSnap" aria-label="Snap a meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
+  <button role="tab" aria-selected="false" data-tab="body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10a4 4 0 0 1 8 0z"/><path d="M12 10l1.5-2"/></svg>Body</button>
+  <button role="tab" aria-selected="false" data-tab="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Me</button>
+</nav>
+<input type="file" id="pic" accept="image/*" capture="environment" hidden>
+
 <script>
 {
 //helpers
@@ -158,18 +315,17 @@ const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const gap=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=n=>Math.round(n).toLocaleString();
-const msg=t=>{$('status').textContent=t};
 
-let cfg=null,days={},picFor=null;
+let cfg=null,days={},picFor=null,pending=null,undo=null,toastT=0;
 const urls={};//photo id -> object url
 
-//data lives in localStorage
+//data lives in localStorage (same key as v1)
 const LS='fatloss1';
-function load(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');cfg=o.cfg||null;days=o.days||{}}catch(e){msg('Could not read saved data.')}}
-function save(){try{localStorage.setItem(LS,JSON.stringify({cfg,days}))}catch(e){msg('Phone storage full, could not save.')}render()}
+function load(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');cfg=o.cfg||null;days=o.days||{}}catch(e){toast('Could not read saved data.')}}
+function save(){try{localStorage.setItem(LS,JSON.stringify({cfg,days}))}catch(e){toast('Phone storage is full. Nothing was saved.')}render()}
 function day(d){if(!days[d])days[d]={d,m:[],steps:null,h:[false,false,false],kg:null,waist:null};return days[d]}
 
-//photos live in indexeddb
+//photos live in indexeddb (same db as v1)
 let idb=null;
 const openDb=()=>new Promise((res,rej)=>{const r=indexedDB.open('fatloss',1);r.onupgradeneeded=()=>r.result.createObjectStore('pics');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const tx=(mode,fn)=>new Promise((res,rej)=>{const t=idb.transaction('pics',mode),r=fn(t.objectStore('pics'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)});
@@ -204,103 +360,185 @@ function rate(){
 }
 //weekly check suggestion
 function weekly(){
-  if(!cfg)return{t:'Fill in your stats first.',s:null};
+  if(!cfg)return{t:'Add your stats first.',s:null};
   const since=cfg.adj?gap(cfg.adj,today()):99;
-  if(since<7)return{t:'Last check '+since+' day(s) ago. Next one in '+(7-since)+' day(s). Keep weighing in when you remember.',s:null};
+  if(since<7)return{t:'Next check in '+(7-since)+' day'+(7-since===1?'':'s')+'. Keep weighing in when you remember.',s:null};
   const r=rate();
   if(r===null)return{t:'Weigh in at least 3 times over 10+ days to unlock this. Mornings, after the toilet, before eating.',s:null};
-  const pct=-r/trendW()*100,lbl=(r<=0?'Losing ':'Gaining ')+Math.abs(r).toFixed(2)+' kg/week ('+Math.abs(pct).toFixed(2)+'%). ';
+  const pct=-r/trendW()*100,lbl=(r<=0?'Losing ':'Gaining ')+Math.abs(r).toFixed(2)+' kg a week ('+Math.abs(pct).toFixed(2)+'%). ';
   if(pct<0.25){
     if(target()<=floor())return{t:lbl+'Calories are already at the safe minimum, so add about 2,000 steps a day instead of eating less.',s:0};
-    return{t:lbl+'Too slow. Drop the target by 150 kcal.',s:-150};
+    return{t:lbl+'Too slow. Lower your target by 150 kcal.',s:-150};
   }
-  if(pct>0.8)return{t:lbl+'Too fast, you may lose muscle. Add 150 kcal.',s:150};
-  return{t:lbl+'On track, keep the same target.',s:0};
+  if(pct>0.8)return{t:lbl+'Too fast, you may lose muscle. Raise your target by 150 kcal.',s:150};
+  return{t:lbl+'On track. Keep the same target.',s:0};
 }
 
 //weight chart: dots + 7-day average
 function chart(){
-  const svg=$('chart'),W=svg.clientWidth||320,H=170,t=today();
+  const svg=$('chart'),W=svg.clientWidth||320,H=160,t=today();
+  if(!W)return;
   const ws=Object.values(days).filter(x=>x.kg&&gap(x.d,t)<=60).sort((a,b)=>a.d<b.d?-1:1);
-  if(ws.length<2){svg.innerHTML='<text x="0" y="90" fill="currentColor" opacity=".6" font-size="14">Log 2+ weigh-ins to see your trend.</text>';return}
+  if(ws.length<2){svg.innerHTML='<text x="0" y="80" fill="#c9b8aa" font-size="14">Save 2 or more weigh-ins to see your trend.</text>';return}
   const ys=ws.map(x=>x.kg),lo=Math.min(...ys)-0.5,hi=Math.max(...ys)+0.5;
   const X=d=>40+(60-gap(d,t))/60*(W-50),Y=v=>10+(hi-v)/(hi-lo)*(H-30);
   const avg=ws.map(x=>{const r=ws.filter(y=>gap(y.d,x.d)>=0&&gap(y.d,x.d)<7);return[X(x.d),Y(r.reduce((a,y)=>a+y.kg,0)/r.length)]});
-  svg.innerHTML=
-    `<text x="0" y="16" font-size="12" fill="currentColor" opacity=".6">${hi.toFixed(1)}</text><text x="0" y="${H-18}" font-size="12" fill="currentColor" opacity=".6">${lo.toFixed(1)}</text>`+
-    `<text x="40" y="${H-2}" font-size="12" fill="currentColor" opacity=".6">60 days ago</text><text x="${W-10}" y="${H-2}" font-size="12" text-anchor="end" fill="currentColor" opacity=".6">today</text>`+
-    ws.map(x=>`<circle cx="${X(x.d)}" cy="${Y(x.kg)}" r="3.5" fill="var(--mut)"/>`).join('')+
-    `<polyline fill="none" stroke="var(--acc)" stroke-width="3" points="${avg.map(p=>p.join(',')).join(' ')}"/>`;
+  const tx=(x,y,s,a='start')=>`<text x="${x}" y="${y}" font-size="12" fill="#c9b8aa" text-anchor="${a}">${s}</text>`;
+  svg.innerHTML=tx(0,16,hi.toFixed(1))+tx(0,H-18,lo.toFixed(1))+tx(40,H-2,'60 days ago')+tx(W-10,H-2,'today','end')+
+    ws.map(x=>`<circle cx="${X(x.d)}" cy="${Y(x.kg)}" r="3.5" fill="#fff" opacity=".55"/>`).join('')+
+    `<polyline fill="none" stroke="#f2a900" stroke-width="3.5" stroke-linejoin="round" points="${avg.map(p=>p.join(',')).join(' ')}"/>`;
 }
 
 //redraw everything from state
 function render(){
-  const t=today(),d=days[t]||{m:[],h:[false,false,false]},eaten=d.m.reduce((a,x)=>a+x.k,0),tg=target();
-  $('dayLbl').textContent='Today · '+new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
-  if(tg){$('left').textContent=num(Math.abs(tg-eaten));$('leftLbl').textContent=(tg-eaten<0?'kcal over':'kcal left')+' · '+num(eaten)+' eaten of '+num(tg);$('barFill').style.width=Math.min(100,eaten/tg*100)+'%'}
-  else{$('left').textContent=num(eaten);$('leftLbl').textContent='kcal eaten · add your stats at the bottom';$('barFill').style.width='0'}
-  const w=trendW(),r=rate();
-  $('gW').textContent=w?w.toFixed(1)+' kg':'–';
-  if(w&&r!==null)$('gW').textContent+=(r<=0?' ↓':' ↑')+Math.abs(r).toFixed(1)+'/wk';
-  $('gS').textContent=d.steps?num(d.steps):'–';
-  $('gH').textContent=d.h.filter(Boolean).length+'/3';
-  //meals list, photos filled in after
-  $('meals').innerHTML=d.m.map((x,i)=>`<li>${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="ph" data-pic="${i}" aria-label="Add photo">+ photo</button>`}<div class="t"><b>${esc(x.s)}</b> · ${num(x.k)} kcal<br><span class="mut">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</span></div><button class="del" data-del="${i}">Remove</button></li>`).join('');
-  if(idb)document.querySelectorAll('#meals img[data-id]').forEach(async im=>{const u=await picUrl(im.dataset.id);if(u)im.src=u});
-  //habits and steps
-  document.querySelectorAll('#habs button').forEach(b=>b.setAttribute('aria-pressed',!!d.h[b.dataset.i]));
+  const t=today(),d=days[t]||{m:[],h:[false,false,false]},eaten=d.m.reduce((a,x)=>a+x.k,0),tg=target(),left=tg?tg-eaten:null;
+  //order band
+  $('band').classList.toggle('over',left!==null&&left<0);
+  if(tg){$('left').textContent=num(Math.abs(left));$('leftLbl').textContent=left<0?'kcal over today':'kcal left today';$('bandSide').innerHTML=num(eaten)+' eaten<br>of '+num(tg)}
+  else{$('left').textContent=num(eaten);$('leftLbl').textContent='kcal eaten today';$('bandSide').textContent='Add your stats in Me'}
+  //receipt
+  $('rDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  $('lines').innerHTML=d.m.length?d.m.map((x,i)=>`<li>${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="cam" data-pic="${i}" aria-label="Add photo to ${esc(x.s)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>`}<span class="nm">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} ${esc(x.s)}</span><span class="k">${num(x.k)}</span><button class="x" data-del="${i}" aria-label="Remove ${esc(x.s)}">×</button></li>`).join(''):'<li class="empty">Nothing ordered yet. Tap Order to log a meal.</li>';
+  if(idb)document.querySelectorAll('#lines img[data-id]').forEach(async im=>{const u=await picUrl(im.dataset.id);if(u)im.src=u});
+  $('rEat').textContent=num(eaten);$('rTg').textContent=tg?num(tg):'–';
+  $('rLeftLbl').textContent=left!==null&&left<0?'Over':'Left';$('rLeft').textContent=tg?num(Math.abs(left)):'–';
+  //extras
+  document.querySelectorAll('#habs .chip').forEach(b=>{const on=!!d.h[b.dataset.i];b.setAttribute('aria-pressed',on);b.querySelector('i').textContent=on?'✓':''});
   if(document.activeElement!==$('steps'))$('steps').value=d.steps??'';
-  $('stepGoal').textContent='goal '+num(cfg?.gs||8000);
-  //waist
+  const gs=cfg?.gs||8000;$('stepGoal').textContent='of '+num(gs);$('stepBar').style.width=Math.min(100,(d.steps||0)/gs*100)+'%';
+  //body
+  const w=trendW(),r=rate();
+  $('bW').textContent=w?w.toFixed(1)+' kg':'–';
+  $('bRate').textContent=r===null?(w?'7-day average':'Save a weigh-in below'):(r<=0?'Down ':'Up ')+Math.abs(r).toFixed(2)+' kg a week';
   const wa=Object.values(days).filter(x=>x.waist).sort((a,b)=>a.d<b.d?-1:1);
   if(wa.length&&cfg){const l=wa[wa.length-1],ratio=l.waist/cfg.h,ch=l.waist-wa[0].waist;
-    $('waistInfo').textContent='Last waist '+l.waist+' cm · waist ÷ height = '+ratio.toFixed(2)+(ratio<0.5?' (under 0.50, good)':' (aim under 0.50)')+(wa.length>1?' · '+(ch<=0?'':'+')+ch.toFixed(1)+' cm since first':'')}
-  else $('waistInfo').textContent='Measure around your belly button, relaxed, once a week. It tracks deep belly fat better than the scale.';
-  //weekly check
-  const wk=weekly();$('wkTxt').textContent=wk.t;$('wkBtn').hidden=wk.s===null;$('wkBtn').textContent=wk.s?((wk.s>0?'+':'')+wk.s+' kcal, apply'):'Got it';
-  //setup form
-  if(cfg&&!$('setup').contains(document.activeElement)){$('sSex').value=cfg.sex;$('sAge').value=cfg.age;$('sH').value=cfg.h;$('sW').value=cfg.w;$('sAct').value=String(cfg.act);$('sG').value=cfg.gs}
-  if(!cfg)$('setup').open=true;
-  if(cfg)$('calcInfo').textContent='Your target now: '+num(tg)+' kcal ('+(cfg.off?(cfg.off>0?'+':'')+cfg.off+' from weekly checks':'no weekly changes yet')+'). Minimum is '+num(floor())+'.';
+    $('waistInfo').textContent='Last: '+l.waist+' cm. Waist to height is '+ratio.toFixed(2)+(ratio<0.5?', under the 0.50 target.':'; aim for under 0.50.')+(wa.length>1?' '+(ch<=0?'Down ':'Up ')+Math.abs(ch).toFixed(1)+' cm since your first.':'')}
+  else $('waistInfo').textContent='Measure once a week around your belly button, relaxed. It shows deep belly fat better than the scale.';
+  const wk=weekly();$('wkTxt').textContent=wk.t;$('wkBtn').hidden=wk.s===null;$('wkBtn').textContent=wk.s?((wk.s>0?'Raise':'Lower')+' target by 150 kcal'):'Keep my target';
+  //me
+  if(cfg&&!$('s-me').contains(document.activeElement)){$('sSex').value=cfg.sex;$('sAge').value=cfg.age;$('sH').value=cfg.h;$('sW').value=cfg.w;$('sAct').value=String(cfg.act);$('sG').value=cfg.gs}
+  if(cfg)$('calcInfo').textContent='Your target is '+num(tg)+' kcal a day'+(cfg.off?' ('+(cfg.off>0?'+':'')+cfg.off+' from weekly checks)':'')+'. It never goes below '+num(floor())+'.';
   chart();
 }
 
-//log a meal
-function logMeal(k,s){if(!(k>0))return;day(today()).m.push({t:Date.now(),k,s});save();msg(s+' logged · '+num(k)+' kcal')}
-$('sizes').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)logMeal(+b.dataset.k,b.dataset.s)});
-$('ckBtn').addEventListener('click',()=>{const v=Math.round(+$('ck').value);if(v>0){logMeal(v,'Custom');$('ck').value=''}});
-$('meals').addEventListener('click',e=>{
-  const del=e.target.closest('[data-del]'),pic=e.target.closest('[data-pic]');
-  if(del){const m=day(today()).m.splice(+del.dataset.del,1)[0];if(m&&m.p&&idb)delPic(m.p).catch(()=>{});save();msg('Meal removed')}
-  if(pic){if(!idb){msg('Photos are not available in this browser.');return}picFor=+pic.dataset.pic;$('pic').click()}
-});
+//tabs
+function show(name){
+  document.querySelectorAll('.screen').forEach(s=>s.hidden=s.id!=='s-'+name);
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));
+  if(name==='body')chart();
+}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)show(b.dataset.tab)});
 
-//photo: shrink then keep in indexeddb
-function shrink(f){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*s|0;c.height=img.height*s|0;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);c.toBlob(b=>b?res(b):rej(new Error('bad image')),'image/jpeg',.75)};img.onerror=()=>rej(new Error('could not read image'));img.src=URL.createObjectURL(f)})}
+//toast with undo
+function toast(txt,fn){$('toastTxt').textContent=txt;undo=fn||null;$('undoBtn').hidden=!fn;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;undo=null},4000)}
+$('undoBtn').addEventListener('click',()=>{if(undo)undo();$('toast').hidden=true;undo=null});
+
+//sheets
+let lastFocus=null;
+function openSheet(id){lastFocus=document.activeElement;$('scrim').hidden=false;$(id).hidden=false;$(id).querySelector('button,input').focus()}
+function closeSheets(){$('scrim').hidden=true;$('sizeSheet').hidden=true;$('kcalSheet').hidden=true;pending=null;if(lastFocus)lastFocus.focus()}
+$('scrim').addEventListener('click',closeSheets);
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeSheets));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
+
+//log a meal, optional photo id
+function logMeal(k,s,p){
+  if(!(k>0))return;
+  const t=today(),m={t:Date.now(),k,s};if(p)m.p=p;
+  day(t).m.push(m);save();
+  toast(s+' added, '+num(k)+' kcal',()=>{const a=day(t).m,i=a.indexOf(m);if(i>-1)a.splice(i,1);if(p&&idb)delPic(p).catch(()=>{});save()});
+}
+$('menu').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logMeal(+b.dataset.k,b.dataset.s)});
+$('customBtn').addEventListener('click',()=>{$('ck').value='';openSheet('kcalSheet')});
+$('ckBtn').addEventListener('click',()=>{const v=Math.round(+$('ck').value);if(v>0&&v<5000){closeSheets();logMeal(v,'Custom')}else $('ck').focus()});
+$('ck').addEventListener('keydown',e=>{if(e.key==='Enter')$('ckBtn').click()});
+
+//snap: photo first, then size
+function shrink(f){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*s|0;c.height=img.height*s|0;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);c.toBlob(b=>b?res(b):rej(new Error('That file is not an image.')),'image/jpeg',.75)};img.onerror=()=>rej(new Error('That file is not an image.'));img.src=URL.createObjectURL(f)})}
+function snap(){if(!idb){toast('Photos need storage this browser is blocking.');return}picFor=null;$('pic').click()}
+$('snapBtn').addEventListener('click',snap);$('fabSnap').addEventListener('click',snap);
 $('pic').addEventListener('change',async e=>{
-  const f=e.target.files[0],i=picFor,t=today();e.target.value='';
-  if(!f||i===null)return;
-  try{const id='p'+Date.now();await putPic(id,await shrink(f));const m=day(t).m[i];if(m){m.p=id;save();msg('Photo added')}}
-  catch(err){msg('Photo failed: '+err.message)}
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let blob;try{blob=await shrink(f)}catch(err){toast(err.message);return}
+  if(picFor!==null){//adding to an existing meal
+    const t=today(),m=day(t).m[picFor];picFor=null;if(!m)return;
+    const id='p'+Date.now();try{await putPic(id,blob);m.p=id;save();toast('Photo added')}catch(err){toast('Photo not saved: '+err.message)}
+    return;
+  }
+  pending=blob;$('prev').src=URL.createObjectURL(blob);openSheet('sizeSheet');aiAsk(blob);
+});
+async function logPending(k,s){
+  if(!pending)return;
+  const blob=pending,id='p'+Date.now();closeSheets();
+  try{await putPic(id,blob);logMeal(k,s,id)}catch(err){toast('Photo not saved: '+err.message)}
+}
+$('sizes').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logPending(+b.dataset.k,b.dataset.s)});
+$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food)});
+
+//photo ai: settings live in localStorage only
+const AIK='fatloss-ai';
+let ai=null,aiRes=null,aiSeq=0;
+try{ai=JSON.parse(localStorage.getItem(AIK)||'null')}catch(e){}
+function aiShow(){$('aiState').textContent=ai?'On. Snaps will suggest a food and calories.':'Off. Snaps use the size buttons only.';$('aiUrl').value=ai?ai.url:'';$('aiCode').value=ai?ai.code:''}
+$('aiSave').addEventListener('click',()=>{
+  const url=$('aiUrl').value.trim(),code=$('aiCode').value.trim();
+  if(!/^https:\/\/[^\s]+$/.test(url)){toast('Paste the full Worker link, starting with https://');return}
+  if(!code){toast('Enter your app code.');return}
+  ai={url,code};try{localStorage.setItem(AIK,JSON.stringify(ai))}catch(e){}
+  aiShow();toast('Photo AI turned on');
+});
+$('aiOff').addEventListener('click',()=>{ai=null;try{localStorage.removeItem(AIK)}catch(e){}aiShow();toast('Photo AI turned off')});
+const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(b)});
+//ask the worker what the food is, never blocks manual logging
+async function aiAsk(blob){
+  const box=$('aiBox'),seq=++aiSeq;aiRes=null;
+  document.querySelectorAll('#sizes button').forEach(b=>b.classList.remove('pick'));
+  if(!ai){box.hidden=true;return}
+  box.hidden=false;
+  if(!navigator.onLine){box.textContent="You're offline, so no photo check. Pick a size.";return}
+  box.textContent='Checking your photo…';
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),20000);
+  try{
+    const r=await fetch(ai.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':ai.code},body:JSON.stringify({image:await b64(blob)}),signal:ctl.signal});
+    const j=await r.json().catch(()=>({}));
+    if(seq!==aiSeq||$('sizeSheet').hidden)return;
+    if(!r.ok)throw new Error(j.error||'error '+r.status);
+    if(!(j.kcal>0)){box.textContent="That doesn't look like food. Pick a size if it is.";return}
+    aiRes=j;
+    box.innerHTML=`<b>${esc(j.food)}</b>, about ${num(j.kcal)} kcal <span class="sure">(${esc(j.sure)} confidence)</span><button class="btn" id="aiLog">Log ${num(j.kcal)} kcal</button>`;
+    document.querySelectorAll('#sizes button').forEach(b=>b.classList.toggle('pick',b.dataset.s===j.size));
+  }catch(err){if(seq===aiSeq)box.textContent='Photo check failed: '+(err.name==='AbortError'?'it took too long':err.message)+'. Pick a size.'}
+  finally{clearTimeout(to)}
+}
+
+//receipt actions
+$('lines').addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]'),pic=e.target.closest('[data-pic]'),t=today();
+  if(del){const a=day(t).m,i=+del.dataset.del,m=a[i];a.splice(i,1);save();toast(m.s+' removed',()=>{a.splice(i,0,m);save()})}
+  if(pic){if(!idb){toast('Photos need storage this browser is blocking.');return}picFor=+pic.dataset.pic;$('pic').click()}
 });
 
-//habits and steps
-$('habs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=day(today());d.h[b.dataset.i]=!d.h[b.dataset.i];save()});
-$('steps').addEventListener('change',()=>{const v=Math.round(+$('steps').value);day(today()).steps=v>0?v:null;save()});
+//extras
+$('habs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const d=day(today());d.h[b.dataset.i]=!d.h[b.dataset.i];save()});
+$('steps').addEventListener('change',()=>{const v=Math.round(+$('steps').value);day(today()).steps=v>0?v:null;save();toast('Steps saved')});
 
 //body
-$('kgBtn').addEventListener('click',()=>{const v=+$('kg').value;if(v>20&&v<400){day(today()).kg=v;$('kg').value='';save();msg('Weight saved')}});
-$('waistBtn').addEventListener('click',()=>{const v=+$('waist').value;if(v>30&&v<300){day(today()).waist=v;$('waist').value='';save();msg('Waist saved')}});
-$('wkBtn').addEventListener('click',()=>{const wk=weekly();if(!cfg||wk.s===null)return;cfg.off=(cfg.off||0)+wk.s;cfg.adj=today();save();msg(wk.s?'Target changed by '+wk.s+' kcal':'Checked, see you next week')});
+$('kgBtn').addEventListener('click',()=>{const v=+$('kg').value;if(v>20&&v<400){day(today()).kg=v;$('kg').value='';save();toast('Weight saved')}else toast('Enter your weight in kg, like 84.5')});
+$('waistBtn').addEventListener('click',()=>{const v=+$('waist').value;if(v>30&&v<300){day(today()).waist=v;$('waist').value='';save();toast('Waist saved')}else toast('Enter your waist in cm, like 96')});
+$('wkBtn').addEventListener('click',()=>{const wk=weekly();if(!cfg||wk.s===null)return;cfg.off=(cfg.off||0)+wk.s;cfg.adj=today();save();toast(wk.s?'Target '+(wk.s>0?'raised':'lowered')+' by 150 kcal':'Target kept. Next check in 7 days.')});
 
 //stats
-$('sBtn').addEventListener('click',()=>{
-  const v={sex:$('sSex').value,age:+$('sAge').value,h:+$('sH').value,w:+$('sW').value,act:+$('sAct').value,gs:+$('sG').value||8000};
-  if(!(v.age>12&&v.h>100&&v.w>20)){msg('Fill in age, height and weight.');return}
+function saveStats(p,gs){
+  const v={sex:$(p+'Sex').value,age:+$(p+'Age').value,h:+$(p+'H').value,w:+$(p+'W').value,act:+$(p+'Act').value,gs};
+  if(!(v.age>12&&v.age<100)){toast('Enter your age in years.');$(p+'Age').focus();return false}
+  if(!(v.h>100&&v.h<250)){toast('Enter your height in cm, like 172.');$(p+'H').focus();return false}
+  if(!(v.w>20&&v.w<400)){toast('Enter your weight in kg, like 80.');$(p+'W').focus();return false}
   const first=!cfg;cfg=Object.assign({off:0,adj:today()},cfg||{},v);
   if(first&&!day(today()).kg)day(today()).kg=v.w;
-  $('setup').open=false;save();msg('Stats saved');
-});
+  save();return true;
+}
+$('sBtn').addEventListener('click',()=>{if(saveStats('s',+$('sG').value||8000))toast('Stats saved')});
+$('wBtn').addEventListener('click',()=>{if(saveStats('w',8000)){$('welcome').hidden=true;show('order');toast('Your target is '+num(target())+' kcal a day')}});
 
 //backup: data + photos in one json file
 const toData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
@@ -308,24 +546,25 @@ $('bkBtn').addEventListener('click',async()=>{
   const pics={};
   if(idb)for(const d of Object.values(days))for(const m of d.m)if(m.p){const b=await getPic(m.p).catch(()=>null);if(b)pics[m.p]=await toData(b)}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,cfg,days,pics})],{type:'application/json'}));
-  a.download='fatloss-backup-'+today()+'.json';a.click();msg('Backup downloaded');
+  a.download='fatloss-backup-'+today()+'.json';a.click();toast('Backup downloaded');
 });
 $('rsBtn').addEventListener('click',()=>$('rsFile').click());
 $('rsFile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{
-    const o=JSON.parse(await f.text());if(!o.days)throw new Error('not a backup file');
+    const o=JSON.parse(await f.text());if(!o.days)throw new Error('this is not a backup file');
     if(!confirm('Replace everything on this phone with this backup?'))return;
     cfg=o.cfg||null;days=o.days;
-    if(idb&&o.pics)for(const[id,u]of Object.entries(o.pics))await putPic(id,await (await fetch(u)).blob());
-    save();msg('Backup restored');
-  }catch(err){msg('Restore failed: '+err.message)}
+    if(idb&&o.pics)for(const[id,u]of Object.entries(o.pics))if(String(u).startsWith('data:image/'))await putPic(id,await (await fetch(u)).blob());
+    save();toast('Backup restored');
+  }catch(err){toast('Restore failed: '+err.message)}
 });
 
 //start
-load();render();
+load();render();aiShow();
+if(!cfg){$('welcome').hidden=false;$('wAge').focus()}
 new ResizeObserver(()=>chart()).observe($('chart'));
-openDb().then(d=>{idb=d;render()}).catch(()=>msg('Photos are not available in this browser.'));
+openDb().then(d=>{idb=d;render()}).catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 }
