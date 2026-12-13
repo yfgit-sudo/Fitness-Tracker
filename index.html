@@ -61,6 +61,12 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .usual:active{transform:translateY(4px);box-shadow:0 1px 0 #cdbfae;transition-duration:.1s}
 .usual small{display:block;font-size:13px;color:#7a6a5d}
 .usual b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;line-height:1.1;display:block}
+.miss{margin-top:12px;background:var(--board2);border:2px dashed var(--mustard);border-radius:16px;padding:12px 14px}
+.miss p{margin:0 0 10px;font-weight:600}
+.miss .row{gap:8px}
+.miss .row button{flex:1;min-height:44px;border-radius:10px;background:var(--paper);color:var(--ink);font-weight:700}
+.miss .row .x{flex:none;width:44px;background:transparent;color:var(--soft);font-size:24px}
+.pausednote{margin:12px 0 0;background:var(--board2);border-radius:12px;padding:10px 14px;color:var(--soft);font-size:15px}
 .usual .tag2{flex:none;background:var(--mustard);font-weight:800;font-size:14px;border-radius:99px;padding:3px 10px}
 </style>
 <section class="screen" id="s-order" aria-label="Order">
@@ -69,6 +75,12 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
     <div class="side" id="bandSide"></div>
     <div class="gauge" aria-hidden="true"><i id="gauge"></i></div>
   </div>
+
+  <div class="miss" id="miss" hidden>
+    <p>Missed yesterday? Log a rough guess, it keeps your history honest.</p>
+    <div class="row"><button data-mk="300" data-ms="Small">Small</button><button data-mk="600" data-ms="Medium">Medium</button><button data-mk="900" data-ms="Big">Big</button><button class="x" id="missX" aria-label="Dismiss for today">×</button></div>
+  </div>
+  <p class="pausednote" id="pausedNote" hidden>Your streak is paused. Missed days won't count. Resume it in Me.</p>
 
   <button class="snap" id="snapBtn">
     <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="18" width="52" height="36" rx="7" fill="#fff"/><path d="M22 18l4-7h12l4 7z" fill="#fff"/><circle cx="32" cy="36" r="12" fill="#d62718"/><circle cx="32" cy="36" r="7" fill="#fff"/><circle cx="49" cy="26" r="2.5" fill="#d62718"/></svg>
@@ -187,7 +199,9 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .card{background:var(--board2);border-radius:16px;padding:16px;margin-top:12px}
 .trend{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .trend .disp{font-size:52px;line-height:1}
-#chart{width:100%;height:160px;display:block;margin-top:10px}
+#chart{width:100%;height:160px;display:block;margin-top:10px;touch-action:pan-y;cursor:crosshair}
+.chartwrap{position:relative}
+.tip{position:absolute;background:var(--paper);color:var(--ink);font:700 14px "Courier Prime",monospace;padding:4px 8px;border-radius:6px;pointer-events:none;transform:translate(-50%,calc(-100% - 10px));white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.3)}
 .wk{background:var(--mustard);color:var(--ink)}
 .wk .btn{background:var(--ink);color:#fff;margin-top:10px}
 .wk h2,.card h2{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;margin:0 0 6px}
@@ -197,8 +211,8 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
   <h1>Body</h1>
   <div class="card">
     <div class="trend"><span class="disp" id="bW">–</span><span id="bRate" class="note" style="margin:0"></span></div>
-    <svg id="chart" role="img" aria-label="Weight over the last 60 days"></svg>
-    <p class="note">Dots are weigh-ins, the yellow line is your 7-day average. Salty days make dots jump; trust the line.</p>
+    <div class="chartwrap"><svg id="chart" role="img" aria-label="Weight over the last 60 days. Tap or slide to see each weigh-in."></svg><div class="tip" id="tip" hidden></div></div>
+    <p class="note">Dots are weigh-ins, the yellow line is your 7-day average. Tap or slide along the chart to see each day. Salty days make dots jump; trust the line.</p>
     <label class="note" for="kg" style="display:block;margin-top:12px">Today's weight (kg), morning is best</label>
     <div class="row" style="margin-top:6px"><input id="kg" type="number" step="0.1" inputmode="decimal"><button class="btn" id="kgBtn">Save weight</button></div>
   </div>
@@ -235,6 +249,16 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
     </div>
     <p class="note" id="calcInfo">Your starting target is your daily burn minus 500 kcal, about 0.5 kg a week. The weekly check fine-tunes it from your weight trend.</p>
     <button class="btn" id="sBtn" style="margin-top:12px;width:100%">Save stats</button>
+  </div>
+  <div class="card">
+    <h2>Streak pause</h2>
+    <p class="note" id="pauseInfo" style="margin:0">Going on holiday or feeling sick? Pause so missed days don't break your streak or use up kitchen passes.</p>
+    <button class="btn" id="pauseBtn" style="width:100%;margin-top:12px">Pause my streak</button>
+  </div>
+  <div class="card">
+    <h2>Sounds</h2>
+    <p class="note" style="margin:0">Small register clicks and chimes when you log. Uses your media volume.</p>
+    <button class="btn ghost" id="soundBtn" aria-pressed="false" style="width:100%;margin-top:12px">Sounds are off</button>
   </div>
   <div class="card">
     <h2>Photo AI</h2>
@@ -368,6 +392,21 @@ const num=n=>Math.round(n).toLocaleString();
 let cfg=null,days={},picFor=null,pending=null,undo=null,toastT=0,fresh=null,bandAnim=false,shown=null,countT=0,stampNew=false;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+//small ui prefs, kept apart from meal data
+const UIK='fatloss-ui';let ui={};try{ui=JSON.parse(localStorage.getItem(UIK)||'{}')||{}}catch(e){}
+const saveUi=()=>{try{localStorage.setItem(UIK,JSON.stringify(ui))}catch(e){}};
+//synth sounds, no audio files
+let ac=null;
+function tone(f,d,type,v,when){if(!ui.sound)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+(when||0);o.type=type||'triangle';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v||.05,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const sfx={
+  log:()=>{tone(1800,.025,'square',.025);tone(1250,.06,'triangle',.05,.025)},
+  first:()=>{tone(880,.09,'triangle',.06);tone(1320,.14,'triangle',.06,.09)},
+  win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.16,'triangle',.06,i*.09)),
+  shutter:()=>{tone(320,.04,'sawtooth',.04);tone(2200,.03,'square',.02,.045)}
+};
+//speed record: time from opening the app to the first log
+let openAt=performance.now(),sessionLogged=false,noSpeed=false;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){openAt=performance.now();sessionLogged=false}});
 const urls={};//photo id -> object url
 
 //data lives in localStorage (same key as v1)
@@ -421,19 +460,21 @@ function weekly(){
     if(target()<=floor())return{t:lbl+'Calories are already at the safe minimum, so add about 2,000 steps a day instead of eating less.',s:0};
     return{t:lbl+'Too slow. Lower your target by 150 kcal.',s:-150};
   }
-  if(pct>0.8)return{t:lbl+'Too fast, you may lose muscle. Raise your target by 150 kcal.',s:150};
+  if(pct>0.8)return{t:lbl+'Faster than needed. You earned 150 more kcal a day, which protects your muscle.',s:150};
   return{t:lbl+'On track. Keep the same target.',s:0,ok:true};
 }
 
 //streak stats: a kitchen pass (earned every 5 logged days, max 2) saves a missed day
 const logged=k=>!!(days[k]&&days[k].m&&days[k].m.length);
+const pausedOn=k=>((cfg&&cfg.pauses)||[]).some(p=>k>=p.from&&(!p.to||k<=p.to));
+const paused=()=>pausedOn(today());
 function stats(){
   const t=today(),first=Object.keys(days).filter(logged).sort()[0];
   let cur=0,longest=0,total=0,fr=0,n5=0;
   if(first)for(const d=parse(first);ds(d)<=t;d.setDate(d.getDate()+1)){
     const k=ds(d);
     if(logged(k)){cur++;total++;if(++n5===5){n5=0;fr=Math.min(2,fr+1)}}
-    else if(k<t){if(fr>0)fr--;else cur=0}
+    else if(k<t&&!pausedOn(k)){if(fr>0)fr--;else cur=0}
     longest=Math.max(longest,cur);
   }
   let wk=0;const w=new Date();for(let i=0;i<7;i++){if(logged(ds(w)))wk++;w.setDate(w.getDate()-1)}
@@ -461,26 +502,43 @@ function footer(d){
   return QUIPS[Math.floor(parse(today()).getTime()/864e5)%QUIPS.length];
 }
 
+//chart scrub: nearest weigh-in shows a label
+let pts=[],tipI=-1;
+function scrub(e){
+  if(!pts.length)return;
+  const svg=$('chart'),r=svg.getBoundingClientRect(),x=e.clientX-r.left;
+  let i=0;pts.forEach((p,j)=>{if(Math.abs(p.x-x)<Math.abs(pts[i].x-x))i=j});
+  if(i===tipI)return;tipI=i;buzz(8);
+  const p=pts[i],tip=$('tip');
+  tip.textContent=parse(p.d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})+': '+p.kg.toFixed(1)+' kg';
+  tip.style.left=Math.min(Math.max(p.x,70),r.width-70)+'px';tip.style.top=(r.top-svg.parentNode.getBoundingClientRect().top+p.y)+'px';tip.hidden=false;
+  const hl=svg.querySelector('#hl');if(hl){hl.setAttribute('cx',p.x);hl.setAttribute('cy',p.y);hl.style.display=''}
+}
+function unscrub(){tipI=-1;$('tip').hidden=true;const hl=$('chart').querySelector('#hl');if(hl)hl.style.display='none'}
+
 //weight chart: dots + 7-day average
 function chart(){
   const svg=$('chart'),W=svg.clientWidth||320,H=160,t=today();
   if(!W)return;
   const ws=Object.values(days).filter(x=>x.kg&&gap(x.d,t)<=60).sort((a,b)=>a.d<b.d?-1:1);
-  if(ws.length<2){svg.innerHTML='<text x="0" y="80" fill="#c9b8aa" font-size="14">Save 2 or more weigh-ins to see your trend.</text>';return}
+  if(ws.length<2){pts=[];svg.innerHTML='<text x="0" y="80" fill="#c9b8aa" font-size="14">Save 2 or more weigh-ins to see your trend.</text>';return}
   const ys=ws.map(x=>x.kg),lo=Math.min(...ys)-0.5,hi=Math.max(...ys)+0.5;
   const X=d=>40+(60-gap(d,t))/60*(W-50),Y=v=>10+(hi-v)/(hi-lo)*(H-30);
   const avg=ws.map(x=>{const r=ws.filter(y=>gap(y.d,x.d)>=0&&gap(y.d,x.d)<7);return[X(x.d),Y(r.reduce((a,y)=>a+y.kg,0)/r.length)]});
+  pts=ws.map(x=>({x:X(x.d),y:Y(x.kg),d:x.d,kg:x.kg}));
   const tx=(x,y,s,a='start')=>`<text x="${x}" y="${y}" font-size="12" fill="#c9b8aa" text-anchor="${a}">${s}</text>`;
   svg.innerHTML=tx(0,16,hi.toFixed(1))+tx(0,H-18,lo.toFixed(1))+tx(40,H-2,'60 days ago')+tx(W-10,H-2,'today','end')+
     ws.map(x=>`<circle cx="${X(x.d)}" cy="${Y(x.kg)}" r="3.5" fill="#fff" opacity=".55"/>`).join('')+
-    `<polyline fill="none" stroke="#f2a900" stroke-width="3.5" stroke-linejoin="round" points="${avg.map(p=>p.join(',')).join(' ')}"/>`;
+    `<polyline fill="none" stroke="#f2a900" stroke-width="3.5" stroke-linejoin="round" points="${avg.map(p=>p.join(',')).join(' ')}"/>`+
+    `<circle id="hl" r="7" fill="none" stroke="#faf7f0" stroke-width="2.5" style="display:none"/>`;
+  tipI=-1;$('tip').hidden=true;
 }
 
 //redraw everything from state
 function render(){
   const t=today(),d=days[t]||{m:[],h:[false,false,false]},eaten=d.m.reduce((a,x)=>a+x.k,0),tg=target(),left=tg?tg-eaten:null;
   //order band
-  const ss=stats(),val=tg?Math.abs(left):eaten,st=ss.cur,stk=st>=2?'<br><span class="stk">'+st+'-day streak</span>':'';
+  const ss=stats(),val=tg?Math.abs(left):eaten,st=ss.cur,stk=st>=2?'<br><span class="stk">'+st+'-day streak'+(paused()?', paused':'')+'</span>':'';
   if(bandAnim&&shown!==null&&!still)countTo(shown,val);else $('left').textContent=num(val);
   shown=val;bandAnim=false;
   $('leftLbl').textContent=tg?(left<0?'kcal over, logged honestly':'kcal left today'):'kcal eaten today';
@@ -518,6 +576,15 @@ function render(){
   //me
   if(cfg&&!$('s-me').contains(document.activeElement)){$('sSex').value=cfg.sex;$('sAge').value=cfg.age;$('sH').value=cfg.h;$('sW').value=cfg.w;$('sAct').value=String(cfg.act);$('sG').value=cfg.gs}
   if(cfg)$('calcInfo').textContent='Your target is '+num(tg)+' kcal a day'+(cfg.off?' ('+(cfg.off>0?'+':'')+cfg.off+' from weekly checks)':'')+'. It never goes below '+num(floor())+'.';
+  //missed yesterday banner, pause and sound states
+  const y=new Date();y.setDate(y.getDate()-1);const yk=ds(y);
+  $('miss').hidden=!(cfg&&!logged(yk)&&!pausedOn(yk)&&ui.dismiss!==t&&Object.keys(days).some(k=>k<yk&&logged(k)));
+  const pz=paused(),cur=pz&&cfg.pauses[cfg.pauses.length-1];
+  $('pausedNote').hidden=!pz;
+  $('pauseBtn').textContent=pz?'Resume my streak':'Pause my streak';
+  $('pauseInfo').textContent=pz?'Paused since '+parse(cur.from).toLocaleDateString(undefined,{day:'numeric',month:'short'})+'. Missed days don\'t count while paused.':'Going on holiday or feeling sick? Pause so missed days don\'t break your streak or use up kitchen passes.';
+  if(ui.best)$('sInfo').textContent+=' Fastest log: '+ui.best.toFixed(1)+'s.';
+  $('soundBtn').textContent=ui.sound?'Sounds are on':'Sounds are off';$('soundBtn').setAttribute('aria-pressed',!!ui.sound);
   chart();
 }
 
@@ -577,7 +644,7 @@ function bigStamp(t,sub){
   const r='translate(-50%,-50%) rotate(-8deg)';
   el.animate([{transform:r+' scale(2.6)',opacity:0},{transform:r+' scale(.94)',opacity:1,offset:.22},{transform:r+' scale(1)',opacity:1,offset:.32},{transform:r+' scale(1)',opacity:1,offset:.85},{transform:r+' scale(1)',opacity:0}],{duration:1900,easing:'ease-out'}).onfinish=()=>el.remove();
 }
-function celebrate(msg,stamp,sub){confetti();buzz([18,40,18,40,35]);toast(msg);if(stamp)bigStamp(stamp,sub)}
+function celebrate(msg,stamp,sub){confetti();buzz([18,40,18,40,35]);sfx.win();toast(msg);if(stamp)bigStamp(stamp,sub)}
 
 //sheets
 let lastFocus=null;
@@ -592,15 +659,36 @@ function logMeal(k,s,p,from){
   if(!(k>0))return;
   const t=today(),m={t:Date.now(),k,s},first=!day(t).m.length,frBefore=first?stats().fr:0;if(p)m.p=p;
   day(t).m.push(m);fresh=m.t;bandAnim=true;if(day(t).m.length===2)stampNew=true;
-  save();buzz(first?[15,45,28]:14);fly(from,'+'+num(k));
+  save();buzz(first?[15,45,28]:14);first?sfx.first():sfx.log();fly(from,'+'+num(k));
+  let sp='';
+  if(!sessionLogged&&!noSpeed){const sec=(performance.now()-openAt)/1000;if(sec>=.7&&sec<15&&stats().total>=3&&(!ui.best||sec<ui.best)){ui.best=sec;saveUi();sp='. '+sec.toFixed(1)+'s, new speed record!'}}
+  sessionLogged=true;noSpeed=false;
   const un=()=>{const a=day(t).m,i=a.indexOf(m);if(i>-1)a.splice(i,1);if(p&&idb)delPic(p).catch(()=>{});bandAnim=true;save()};
   const ss=first?stats():null;
   if(ss&&[3,7,14,21,30,50,75,100,150,200,365].includes(ss.cur))setTimeout(()=>{celebrate(ss.cur+'-day logging streak. Keep it going!',ss.cur+'-day streak','Order up!');undo=un;$('undoBtn').hidden=false},650);
-  else if(ss&&ss.fr>frBefore)setTimeout(()=>{toast('Kitchen pass earned! It saves your streak if you miss a day.',un)},650);
-  else toast(s+' added, '+num(k)+' kcal',un);
+  else if(ss&&ss.fr>frBefore)setTimeout(()=>{toast('Kitchen pass earned! It saves your streak if you miss a day'+(sp?sp:'.'),un)},650);
+  else toast(s+' added, '+num(k)+' kcal'+sp,un);
 }
 $('menu').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logMeal(+b.dataset.k,b.dataset.s,null,b)});
 $('usual').addEventListener('click',()=>{const u=usual();if(u)logMeal(u.k,u.s,null,$('usual'))});
+//log a rough estimate for yesterday
+$('miss').addEventListener('click',e=>{
+  if(e.target.closest('#missX')){ui.dismiss=today();saveUi();render();return}
+  const b=e.target.closest('[data-mk]');if(!b)return;
+  const y=new Date();y.setDate(y.getDate()-1);y.setHours(13,0,0,0);const yk=ds(y),m={t:y.getTime(),k:+b.dataset.mk,s:b.dataset.ms+' (estimate)'};
+  day(yk).m.push(m);save();buzz(14);sfx.log();
+  toast('Yesterday logged as '+b.dataset.ms+', '+num(m.k)+' kcal',()=>{const a=day(yk).m,i=a.indexOf(m);if(i>-1)a.splice(i,1);save()});
+});
+//streak pause for holidays or sick days
+$('pauseBtn').addEventListener('click',()=>{
+  if(!cfg){toast('Add your stats first.');return}
+  cfg.pauses=cfg.pauses||[];const last=cfg.pauses[cfg.pauses.length-1];
+  if(last&&!last.to){if(last.from===today())cfg.pauses.pop();else{const y=new Date();y.setDate(y.getDate()-1);last.to=ds(y)}save();toast('Streak resumed. Welcome back!')}
+  else{cfg.pauses.push({from:today(),to:null});save();toast('Streak paused. Rest up.')}
+});
+$('soundBtn').addEventListener('click',()=>{ui.sound=!ui.sound;saveUi();render();sfx.first()});
+$('chart').addEventListener('pointerdown',scrub);$('chart').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)scrub(e)});
+$('chart').addEventListener('pointerleave',unscrub);
 $('customBtn').addEventListener('click',()=>{$('ck').value='';openSheet('kcalSheet')});
 $('ckBtn').addEventListener('click',()=>{const v=Math.round(+$('ck').value);if(v>0&&v<5000){closeSheets();logMeal(v,'Custom',null,$('customBtn'))}else $('ck').focus()});
 $('ck').addEventListener('keydown',e=>{if(e.key==='Enter')$('ckBtn').click()});
@@ -617,7 +705,7 @@ $('pic').addEventListener('change',async e=>{
     const id='p'+Date.now();try{await putPic(id,blob);m.p=id;save();toast('Photo added')}catch(err){toast('Photo not saved: '+err.message)}
     return;
   }
-  pending=blob;$('prev').src=URL.createObjectURL(blob);openSheet('sizeSheet');buzz(15);
+  pending=blob;$('prev').src=URL.createObjectURL(blob);openSheet('sizeSheet');buzz(15);sfx.shutter();
   const pw=$('prevWrap');pw.classList.remove('flash');void pw.offsetWidth;pw.classList.add('flash');aiAsk(blob);
 });
 async function logPending(k,s){
@@ -718,7 +806,7 @@ load();render();aiShow();
 //long-press shortcuts on the app icon open ?quick=600 etc
 {const QN={150:'Sugary drink',300:'Small',600:'Medium',900:'Big',1200:'Junk'},qk=+new URLSearchParams(location.search).get('quick');
   if(location.search)history.replaceState(null,'',location.pathname);
-  if(QN[qk]&&cfg)setTimeout(()=>logMeal(qk,QN[qk],null,document.querySelector('#menu [data-k="'+qk+'"]')),450);}
+  if(QN[qk]&&cfg)setTimeout(()=>(noSpeed=true)&&logMeal(qk,QN[qk],null,document.querySelector('#menu [data-k="'+qk+'"]')),450);}
 if(!cfg){$('welcome').hidden=false;$('wAge').focus()}
 new ResizeObserver(()=>chart()).observe($('chart'));
 openDb().then(d=>{idb=d;render()}).catch(()=>{});
