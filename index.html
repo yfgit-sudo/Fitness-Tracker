@@ -41,6 +41,8 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .band .num{font-size:64px;line-height:.95}
 .band .lbl{font-weight:700;font-size:15px}
 .band .side{text-align:right;font-size:14px;font-weight:600;line-height:1.3}
+.stk{display:inline-block;margin-top:6px;background:var(--ink);color:var(--mustard);border-radius:99px;padding:2px 10px;font-weight:800}
+.band.over .stk{background:#fff;color:var(--ketchup)}
 .snap{margin-top:12px;width:100%;display:flex;align-items:center;gap:14px;background:var(--ketchup);color:#fff;border-radius:18px;padding:12px 16px;text-align:left}
 .snap svg{width:52px;height:52px;flex:none}
 .snap b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:28px;display:block;line-height:1.05}
@@ -101,6 +103,8 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .dash{border:0;border-top:2px dashed #b9ab9d;margin:12px 0}
 .lines{list-style:none;margin:0;padding:0}
 .lines li{display:flex;align-items:center;gap:8px;padding:5px 0}
+.lines li.print{animation:print .55s cubic-bezier(.2,.8,.3,1)}
+@keyframes print{from{clip-path:inset(0 0 100% 0);transform:translateY(-10px);background:#f2a90033}to{clip-path:inset(0 0 0 0)}}
 .lines .nm{flex:1}
 .lines .k{font-weight:700}
 .lines img{width:40px;height:40px;object-fit:cover;border-radius:4px;flex:none}
@@ -116,7 +120,8 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .chip{min-height:50px;border-radius:12px;border:2px solid var(--line);text-align:left;padding:0 14px;font-weight:600;display:flex;align-items:center;gap:10px}
 .chip i{width:22px;height:22px;border-radius:50%;border:2px solid var(--soft);flex:none;font-style:normal;display:grid;place-items:center;font-size:14px}
 .chip[aria-pressed=true]{background:var(--lettuce);border-color:var(--lettuce)}
-.chip[aria-pressed=true] i{background:#fff;border-color:#fff;color:var(--lettuce)}
+.chip[aria-pressed=true] i{background:#fff;border-color:#fff;color:var(--lettuce);animation:pop .35s cubic-bezier(.3,1.8,.5,1)}
+@keyframes pop{from{transform:scale(.2)}}
 .meter{height:10px;border-radius:9px;background:var(--board2);overflow:hidden;margin-top:8px}
 .meter i{display:block;height:100%;width:0;background:var(--mustard)}
 </style>
@@ -222,7 +227,12 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--paper);color:var(--ink);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + var(--safe));max-width:600px;margin:0 auto;animation:up .18s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .sheet h2{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:30px;margin:0 0 12px}
-.sheet .prev{width:76px;height:76px;object-fit:cover;border-radius:12px;float:right;margin:-4px 0 6px 10px}
+.prevwrap{position:relative;float:right;width:76px;height:76px;margin:-4px 0 6px 10px;border-radius:12px;overflow:hidden;background:#ddd}
+.prevwrap img{width:100%;height:100%;object-fit:cover;display:block}
+.prevwrap.flash::before{content:"";position:absolute;inset:0;background:#fff;animation:flash .45s ease-out forwards;z-index:1}
+@keyframes flash{to{opacity:0}}
+.prevwrap.scan::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--ketchup);box-shadow:0 0 10px 2px var(--ketchup);animation:scan 1s ease-in-out infinite alternate}
+@keyframes scan{to{top:calc(100% - 3px)}}
 .sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;clear:both}
 .sizes button{min-height:56px;border-radius:12px;background:#fff;border:2px solid #e5dccf;text-align:left;padding:0 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
 .sizes button span{font-weight:600;color:#7a6a5d}
@@ -236,7 +246,7 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 </style>
 <div class="scrim" id="scrim" hidden></div>
 <div class="sheet" id="sizeSheet" role="dialog" aria-modal="true" aria-labelledby="sizeTitle" hidden>
-  <img class="prev" id="prev" alt="Your meal photo">
+  <div class="prevwrap" id="prevWrap"><img id="prev" alt="Your meal photo"></div>
   <h2 id="sizeTitle">How big was it?</h2>
   <div class="aibox" id="aiBox" role="status" hidden></div>
   <div class="sizes" id="sizes">
@@ -293,11 +303,15 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--soft)}
 .tabs svg{width:26px;height:26px}
 .tabs button[aria-selected=true]{color:var(--mustard)}
+.tabs button{position:relative}
+.badge{position:absolute;top:5px;left:calc(50% + 5px);min-width:20px;height:20px;border-radius:10px;background:var(--ketchup);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;padding:0 5px}
+.fly{position:fixed;z-index:40;left:0;top:0;background:var(--paper);color:var(--ink);font:700 17px "Courier Prime",monospace;padding:6px 12px;border-radius:4px;pointer-events:none;box-shadow:0 8px 18px rgba(0,0,0,.4);white-space:nowrap}
+.cf{position:fixed;z-index:41;width:10px;height:16px;border-radius:2px;pointer-events:none}
 </style>
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button id="undoBtn">Undo</button></div>
 <nav class="tabs" role="tablist" aria-label="Screens">
   <button role="tab" aria-selected="true" data-tab="order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 11a8 6 0 0 1 16 0z"/><path d="M3 14h18"/><path d="M4 17h16a2 2 0 0 1-2 3H6a2 2 0 0 1-2-3z"/></svg>Order</button>
-  <button role="tab" aria-selected="false" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Today</button>
+  <button role="tab" aria-selected="false" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Today<b class="badge" id="badge" hidden>0</b></button>
   <button class="fab" id="fabSnap" aria-label="Snap a meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
   <button role="tab" aria-selected="false" data-tab="body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10a4 4 0 0 1 8 0z"/><path d="M12 10l1.5-2"/></svg>Body</button>
   <button role="tab" aria-selected="false" data-tab="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Me</button>
@@ -316,7 +330,9 @@ const gap=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=n=>Math.round(n).toLocaleString();
 
-let cfg=null,days={},picFor=null,pending=null,undo=null,toastT=0;
+let cfg=null,days={},picFor=null,pending=null,undo=null,toastT=0,fresh=null,bandAnim=false,shown=null,countT=0;
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const urls={};//photo id -> object url
 
 //data lives in localStorage (same key as v1)
@@ -371,7 +387,15 @@ function weekly(){
     return{t:lbl+'Too slow. Lower your target by 150 kcal.',s:-150};
   }
   if(pct>0.8)return{t:lbl+'Too fast, you may lose muscle. Raise your target by 150 kcal.',s:150};
-  return{t:lbl+'On track. Keep the same target.',s:0};
+  return{t:lbl+'On track. Keep the same target.',s:0,ok:true};
+}
+
+//logging streak: days in a row with at least one meal
+function streak(){
+  const d=new Date();let n=0;
+  if(!(days[today()]&&days[today()].m.length))d.setDate(d.getDate()-1);
+  while(days[ds(d)]&&days[ds(d)].m&&days[ds(d)].m.length){n++;d.setDate(d.getDate()-1)}
+  return n;
 }
 
 //weight chart: dots + 7-day average
@@ -394,11 +418,15 @@ function render(){
   const t=today(),d=days[t]||{m:[],h:[false,false,false]},eaten=d.m.reduce((a,x)=>a+x.k,0),tg=target(),left=tg?tg-eaten:null;
   //order band
   $('band').classList.toggle('over',left!==null&&left<0);
-  if(tg){$('left').textContent=num(Math.abs(left));$('leftLbl').textContent=left<0?'kcal over today':'kcal left today';$('bandSide').innerHTML=num(eaten)+' eaten<br>of '+num(tg)}
-  else{$('left').textContent=num(eaten);$('leftLbl').textContent='kcal eaten today';$('bandSide').textContent='Add your stats in Me'}
+  const val=tg?Math.abs(left):eaten,st=streak(),stk=st>=2?'<br><span class="stk">'+st+'-day streak</span>':'';
+  if(bandAnim&&shown!==null&&!still)countTo(shown,val);else $('left').textContent=num(val);
+  shown=val;bandAnim=false;
+  $('leftLbl').textContent=tg?(left<0?'kcal over today':'kcal left today'):'kcal eaten today';
+  $('bandSide').innerHTML=tg?num(eaten)+' eaten<br>of '+num(tg)+stk:'Add your stats in Me'+stk;
+  $('badge').hidden=!d.m.length;$('badge').textContent=d.m.length;
   //receipt
   $('rDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
-  $('lines').innerHTML=d.m.length?d.m.map((x,i)=>`<li>${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="cam" data-pic="${i}" aria-label="Add photo to ${esc(x.s)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>`}<span class="nm">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} ${esc(x.s)}</span><span class="k">${num(x.k)}</span><button class="x" data-del="${i}" aria-label="Remove ${esc(x.s)}">×</button></li>`).join(''):'<li class="empty">Nothing ordered yet. Tap Order to log a meal.</li>';
+  $('lines').innerHTML=d.m.length?d.m.map((x,i)=>`<li data-t="${x.t}">${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="cam" data-pic="${i}" aria-label="Add photo to ${esc(x.s)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>`}<span class="nm">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} ${esc(x.s)}</span><span class="k">${num(x.k)}</span><button class="x" data-del="${i}" aria-label="Remove ${esc(x.s)}">×</button></li>`).join(''):'<li class="empty">Nothing ordered yet. Tap Order to log a meal.</li>';
   if(idb)document.querySelectorAll('#lines img[data-id]').forEach(async im=>{const u=await picUrl(im.dataset.id);if(u)im.src=u});
   $('rEat').textContent=num(eaten);$('rTg').textContent=tg?num(tg):'–';
   $('rLeftLbl').textContent=left!==null&&left<0?'Over':'Left';$('rLeft').textContent=tg?num(Math.abs(left)):'–';
@@ -426,6 +454,7 @@ function show(name){
   document.querySelectorAll('.screen').forEach(s=>s.hidden=s.id!=='s-'+name);
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));
   if(name==='body')chart();
+  if(name==='today'&&fresh){const li=document.querySelector('#lines li[data-t="'+fresh+'"]');fresh=null;if(li){li.classList.remove('print');void li.offsetWidth;li.classList.add('print')}}
 }
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)show(b.dataset.tab)});
 
@@ -433,24 +462,61 @@ document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.cl
 function toast(txt,fn){$('toastTxt').textContent=txt;undo=fn||null;$('undoBtn').hidden=!fn;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;undo=null},4000)}
 $('undoBtn').addEventListener('click',()=>{if(undo)undo();$('toast').hidden=true;undo=null});
 
+//number ticks from old to new
+function countTo(a,b){
+  const el=$('left'),t0=performance.now(),id=++countT;
+  const step=t=>{if(id!==countT)return;const p=Math.min(1,(t-t0)/550),e=1-(1-p)**3;el.textContent=num(a+(b-a)*e);if(p<1)requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+  $('band').animate([{transform:'scale(1)'},{transform:'scale(1.03)'},{transform:'scale(1)'}],{duration:320,easing:'ease-out'});
+}
+//a receipt ticket flies into the today tab
+function fly(from,txt){
+  const tab=document.querySelector('[data-tab="today"]');
+  const bump=()=>{if(!still)tab.animate([{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],{duration:300,easing:'ease-out'})};
+  if(still||!from){bump();return}
+  const a=from.getBoundingClientRect(),b=tab.getBoundingClientRect();
+  const x0=a.left+a.width/2,y0=a.top+a.height/2,dx=b.left+b.width/2-x0,dy=b.top+b.height/2-y0;
+  const el=document.createElement('div');el.className='fly';el.textContent=txt;el.style.left=x0+'px';el.style.top=y0+'px';document.body.appendChild(el);
+  el.animate([
+    {transform:'translate(-50%,-50%) scale(.6) rotate(0)',opacity:0},
+    {transform:'translate(-50%,-50%) scale(1.25) rotate(-6deg)',opacity:1,offset:.18},
+    {transform:`translate(calc(-50% + ${dx*.45}px),calc(-50% + ${dy*.45-90}px)) scale(1) rotate(5deg)`,opacity:1,offset:.55},
+    {transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.25) rotate(0)`,opacity:.3}
+  ],{duration:700,easing:'cubic-bezier(.45,0,.55,1)'}).onfinish=()=>{el.remove();bump()};
+}
+//food-coloured confetti for milestones
+function confetti(){
+  if(still)return;
+  const cols=['#f2a900','#d62718','#3f8f3a','#faf7f0'],x=innerWidth/2,y=innerHeight*.32;
+  for(let i=0;i<34;i++){
+    const c=document.createElement('div'),ang=Math.random()*Math.PI*2,v=120+Math.random()*200,dx=Math.cos(ang)*v,dy=Math.sin(ang)*v-120;
+    c.className='cf';c.style.background=cols[i%4];c.style.left=x+'px';c.style.top=y+'px';document.body.appendChild(c);
+    c.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${Math.random()*540}deg)`,opacity:1,offset:.5},{transform:`translate(${dx*1.3}px,${dy+320}px) rotate(${Math.random()*900}deg)`,opacity:0}],{duration:1100+Math.random()*500,easing:'cubic-bezier(.2,.6,.4,1)'}).onfinish=()=>c.remove();
+  }
+}
+function celebrate(msg){confetti();buzz([30,60,30,60,80]);toast(msg)}
+
 //sheets
 let lastFocus=null;
 function openSheet(id){lastFocus=document.activeElement;$('scrim').hidden=false;$(id).hidden=false;$(id).querySelector('button,input').focus()}
-function closeSheets(){$('scrim').hidden=true;$('sizeSheet').hidden=true;$('kcalSheet').hidden=true;pending=null;if(lastFocus)lastFocus.focus()}
+function closeSheets(){$('prevWrap').classList.remove('scan');$('scrim').hidden=true;$('sizeSheet').hidden=true;$('kcalSheet').hidden=true;pending=null;if(lastFocus)lastFocus.focus()}
 $('scrim').addEventListener('click',closeSheets);
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeSheets));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
 
 //log a meal, optional photo id
-function logMeal(k,s,p){
+function logMeal(k,s,p,from){
   if(!(k>0))return;
-  const t=today(),m={t:Date.now(),k,s};if(p)m.p=p;
-  day(t).m.push(m);save();
-  toast(s+' added, '+num(k)+' kcal',()=>{const a=day(t).m,i=a.indexOf(m);if(i>-1)a.splice(i,1);if(p&&idb)delPic(p).catch(()=>{});save()});
+  const t=today(),m={t:Date.now(),k,s},first=!day(t).m.length;if(p)m.p=p;
+  day(t).m.push(m);fresh=m.t;bandAnim=true;save();buzz(25);fly(from,'+'+num(k));
+  const un=()=>{const a=day(t).m,i=a.indexOf(m);if(i>-1)a.splice(i,1);if(p&&idb)delPic(p).catch(()=>{});bandAnim=true;save()};
+  const st=streak();
+  if(first&&[3,7,14,21,30,50,75,100,150,200,365].includes(st))setTimeout(()=>{celebrate(st+'-day logging streak. Keep it going!');undo=un;$('undoBtn').hidden=false},650);
+  else toast(s+' added, '+num(k)+' kcal',un);
 }
-$('menu').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logMeal(+b.dataset.k,b.dataset.s)});
+$('menu').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logMeal(+b.dataset.k,b.dataset.s,null,b)});
 $('customBtn').addEventListener('click',()=>{$('ck').value='';openSheet('kcalSheet')});
-$('ckBtn').addEventListener('click',()=>{const v=Math.round(+$('ck').value);if(v>0&&v<5000){closeSheets();logMeal(v,'Custom')}else $('ck').focus()});
+$('ckBtn').addEventListener('click',()=>{const v=Math.round(+$('ck').value);if(v>0&&v<5000){closeSheets();logMeal(v,'Custom',null,$('customBtn'))}else $('ck').focus()});
 $('ck').addEventListener('keydown',e=>{if(e.key==='Enter')$('ckBtn').click()});
 
 //snap: photo first, then size
@@ -465,12 +531,13 @@ $('pic').addEventListener('change',async e=>{
     const id='p'+Date.now();try{await putPic(id,blob);m.p=id;save();toast('Photo added')}catch(err){toast('Photo not saved: '+err.message)}
     return;
   }
-  pending=blob;$('prev').src=URL.createObjectURL(blob);openSheet('sizeSheet');aiAsk(blob);
+  pending=blob;$('prev').src=URL.createObjectURL(blob);openSheet('sizeSheet');buzz(15);
+  const pw=$('prevWrap');pw.classList.remove('flash');void pw.offsetWidth;pw.classList.add('flash');aiAsk(blob);
 });
 async function logPending(k,s){
   if(!pending)return;
   const blob=pending,id='p'+Date.now();closeSheets();
-  try{await putPic(id,blob);logMeal(k,s,id)}catch(err){toast('Photo not saved: '+err.message)}
+  try{await putPic(id,blob);logMeal(k,s,id,$('fabSnap'))}catch(err){toast('Photo not saved: '+err.message)}
 }
 $('sizes').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logPending(+b.dataset.k,b.dataset.s)});
 $('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food)});
@@ -496,7 +563,7 @@ async function aiAsk(blob){
   if(!ai){box.hidden=true;return}
   box.hidden=false;
   if(!navigator.onLine){box.textContent="You're offline, so no photo check. Pick a size.";return}
-  box.textContent='Checking your photo…';
+  box.textContent='Checking your photo…';$('prevWrap').classList.add('scan');
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),20000);
   try{
     const r=await fetch(ai.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':ai.code},body:JSON.stringify({image:await b64(blob)}),signal:ctl.signal});
@@ -508,7 +575,7 @@ async function aiAsk(blob){
     box.innerHTML=`<b>${esc(j.food)}</b>, about ${num(j.kcal)} kcal <span class="sure">(${esc(j.sure)} confidence)</span><button class="btn" id="aiLog">Log ${num(j.kcal)} kcal</button>`;
     document.querySelectorAll('#sizes button').forEach(b=>b.classList.toggle('pick',b.dataset.s===j.size));
   }catch(err){if(seq===aiSeq)box.textContent='Photo check failed: '+(err.name==='AbortError'?'it took too long':err.message)+'. Pick a size.'}
-  finally{clearTimeout(to)}
+  finally{clearTimeout(to);if(seq===aiSeq)$('prevWrap').classList.remove('scan')}
 }
 
 //receipt actions
@@ -519,13 +586,13 @@ $('lines').addEventListener('click',e=>{
 });
 
 //extras
-$('habs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const d=day(today());d.h[b.dataset.i]=!d.h[b.dataset.i];save()});
+$('habs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const d=day(today()),on=!d.h[b.dataset.i];d.h[b.dataset.i]=on;save();if(on){buzz(15);if(d.h.every(Boolean))celebrate('All 3 habits done today!')}});
 $('steps').addEventListener('change',()=>{const v=Math.round(+$('steps').value);day(today()).steps=v>0?v:null;save();toast('Steps saved')});
 
 //body
 $('kgBtn').addEventListener('click',()=>{const v=+$('kg').value;if(v>20&&v<400){day(today()).kg=v;$('kg').value='';save();toast('Weight saved')}else toast('Enter your weight in kg, like 84.5')});
 $('waistBtn').addEventListener('click',()=>{const v=+$('waist').value;if(v>30&&v<300){day(today()).waist=v;$('waist').value='';save();toast('Waist saved')}else toast('Enter your waist in cm, like 96')});
-$('wkBtn').addEventListener('click',()=>{const wk=weekly();if(!cfg||wk.s===null)return;cfg.off=(cfg.off||0)+wk.s;cfg.adj=today();save();toast(wk.s?'Target '+(wk.s>0?'raised':'lowered')+' by 150 kcal':'Target kept. Next check in 7 days.')});
+$('wkBtn').addEventListener('click',()=>{const wk=weekly();if(!cfg||wk.s===null)return;cfg.off=(cfg.off||0)+wk.s;cfg.adj=today();save();if(wk.ok)celebrate('On track. Target kept, see you next week!');else toast(wk.s?'Target '+(wk.s>0?'raised':'lowered')+' by 150 kcal':'Target kept. Next check in 7 days.')});
 
 //stats
 function saveStats(p,gs){
@@ -566,7 +633,8 @@ if(!cfg){$('welcome').hidden=false;$('wAge').focus()}
 new ResizeObserver(()=>chart()).observe($('chart'));
 openDb().then(d=>{idb=d;render()}).catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+//reload once when a new version takes over
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}});navigator.serviceWorker.register('sw.js')}
 }
 </script>
 </body>
