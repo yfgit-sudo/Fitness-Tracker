@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fat loss tracker</title>
+<meta name="claude:search" content="A personal fat-loss tracker built for a phone. Log meals with one tap by portion size, optionally add a food photo, and track weight trend, waist, daily steps and three simple habits. The daily calorie target adjusts weekly from the weight trend. Similar to a calorie counter or diet journal.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d9402a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7f2,#141210);--ink:light-dark(#1a1614,#f3ede6);--mut:light-dark(#6b625b,#a99f95);--card:light-dark(#fff,#1f1c19);--line:light-dark(#e8e0d6,#36302a);--acc:#d9402a;--sup:light-dark(#0e5a5a,#5cbcb1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Roboto,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:16px 16px 64px}
+h2{font-size:21px;margin:30px 0 10px;line-height:1.1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;background:var(--line);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;width:100%}
+.mut{color:var(--mut);font-size:14px}.go{background:var(--sup);color:#fff;font-weight:600}
+.row{display:flex;gap:10px;align-items:center}.row>input{flex:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.hero{background:var(--acc);color:#fff;border-radius:20px;padding:20px}
+.hero h1{font-size:15px;font-weight:600;margin:0;opacity:.92}
+.big{font-size:68px;font-weight:800;line-height:1;margin-top:6px}
+.bar{height:10px;background:rgba(255,255,255,.3);border-radius:9px;overflow:hidden;margin:14px 0 4px}
+.bar i{display:block;height:100%;width:0;background:#fff}
+.glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.glance div{background:rgba(0,0,0,.16);border-radius:12px;padding:8px 10px}
+.glance span{font-size:13px;opacity:.92;display:block}.glance b{font-size:18px}
+#status{font-size:14px;margin-top:10px;min-height:1.5em}
+</style>
+<div class="hero">
+  <h1 id="dayLbl">Today</h1>
+  <div class="big" id="left">–</div>
+  <div id="leftLbl">kcal left today</div>
+  <div class="bar"><i id="barFill"></i></div>
+  <div class="glance">
+    <div><span>Weight trend</span><b id="gW">–</b></div>
+    <div><span>Steps</span><b id="gS">–</b></div>
+    <div><span>Habits</span><b id="gH">–</b></div>
+  </div>
+  <div id="status">Loading your data…</div>
+</div>
+
+<style>
+.sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sizes button{min-height:66px;background:var(--card);border:2px solid var(--line);text-align:left;padding:8px 12px}
+.sizes b{display:block;font-size:17px}.sizes span{font-size:13px;color:var(--mut)}
+.sizes .junk{border-color:var(--acc)}
+.sizes .row button{min-height:52px;background:var(--sup);border:0;color:#fff;font-weight:600;padding:0 16px}
+#meals{list-style:none;padding:0;margin:14px 0 0}
+#meals li{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+#meals img,#meals .ph{width:52px;height:52px;border-radius:10px;flex:none}
+#meals img{object-fit:cover}
+#meals .ph{background:var(--line);font-size:12px;color:var(--mut);padding:0;min-height:0}
+#meals .t{flex:1}#meals .del{min-height:40px;font-size:14px;padding:0 10px}
+</style>
+<h2>Log a meal</h2>
+<p class="mut">One tap, rough is fine. Tap the grey box on a meal to add a photo.</p>
+<div class="sizes" id="sizes">
+  <button data-k="300" data-s="Small"><b>Small</b><span>~300 · snack, light meal</span></button>
+  <button data-k="600" data-s="Medium"><b>Medium</b><span>~600 · normal plate</span></button>
+  <button data-k="900" data-s="Big"><b>Big</b><span>~900 · large plate, seconds</span></button>
+  <button data-k="1200" data-s="Junk" class="junk"><b>Junk</b><span>~1200 · fast food, fried, takeout</span></button>
+  <button data-k="150" data-s="Sugary drink"><b>Sugary drink</b><span>~150 · bubble tea, soda, latte</span></button>
+  <div class="row"><input id="ck" type="number" inputmode="numeric" placeholder="kcal" aria-label="Custom calories"><button id="ckBtn" class="go">Add</button></div>
+</div>
+<ul id="meals"></ul>
+<input type="file" id="pic" accept="image/*" capture="environment" hidden>
+
+<style>
+.habs{display:grid;gap:8px}
+.habs button{text-align:left;background:var(--bg);border:2px solid var(--line);font-weight:600}
+.habs button[aria-pressed=true]{background:var(--sup);border-color:var(--sup);color:#fff}
+</style>
+<h2>Daily moves</h2>
+<div class="card">
+  <div class="habs" id="habs">
+    <button aria-pressed="false" data-i="0">No sugary drinks</button>
+    <button aria-pressed="false" data-i="1">Ate a home-cooked meal</button>
+    <button aria-pressed="false" data-i="2">No fried food</button>
+  </div>
+  <label class="mut" for="steps" style="display:block;margin-top:14px">Steps today (copy from your phone's health app)</label>
+  <div class="row"><input id="steps" type="number" inputmode="numeric" placeholder="0"><span class="mut" id="stepGoal">goal –</span></div>
+</div>
+
+<style>
+#chart{width:100%;height:170px;display:block;margin-top:8px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#weekly{border-left:4px solid var(--sup)}
+</style>
+<h2>Body</h2>
+<div class="card">
+  <div class="two">
+    <div><label class="mut" for="kg">Weight (kg)</label><div class="row"><input id="kg" type="number" step="0.1" inputmode="decimal"><button id="kgBtn" class="go">Save</button></div></div>
+    <div><label class="mut" for="waist">Waist (cm), weekly</label><div class="row"><input id="waist" type="number" step="0.5" inputmode="decimal"><button id="waistBtn" class="go">Save</button></div></div>
+  </div>
+  <p class="mut" id="waistInfo"></p>
+  <svg id="chart" role="img" aria-label="Weight over the last 60 days"></svg>
+  <p class="mut">Dots are weigh-ins, the line is the 7-day average. Salty days make the dots jump; trust the line.</p>
+</div>
+<div class="card" id="weekly">
+  <b>Weekly check</b>
+  <p id="wkTxt" class="mut">–</p>
+  <button id="wkBtn" class="go" hidden>Apply</button>
+</div>
+
+<style>
+details{margin-top:30px}summary{font-size:21px;font-weight:800;cursor:pointer;min-height:44px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.form label{font-size:14px;color:var(--mut)}
+</style>
+<details id="setup">
+  <summary>Your stats</summary>
+  <div class="card">
+    <div class="form">
+      <label>Sex<select id="sSex"><option value="m">Male</option><option value="f">Female</option></select></label>
+      <label>Age<input id="sAge" type="number" inputmode="numeric"></label>
+      <label>Height (cm)<input id="sH" type="number" inputmode="numeric"></label>
+      <label>Weight (kg)<input id="sW" type="number" step="0.1" inputmode="decimal"></label>
+      <label>Daily activity<select id="sAct"><option value="1.2">Mostly sitting</option><option value="1.375">Some walking</option><option value="1.55">Active job / training</option></select></label>
+      <label>Steps goal<input id="sG" type="number" inputmode="numeric" value="8000"></label>
+    </div>
+    <p class="mut" id="calcInfo">Start target = your daily burn minus 500 kcal (about 0.5 kg a week). The weekly check then fine-tunes it from your weight trend.</p>
+    <button id="sBtn" class="go">Save stats</button>
+  </div>
+</details>
+
+<details>
+  <summary>Backup</summary>
+  <div class="card">
+    <p class="mut">Everything is saved on this phone only. Clearing Chrome data or uninstalling deletes it, so download a backup now and then.</p>
+    <div class="row"><button id="bkBtn" class="go">Download backup</button><button id="rsBtn">Restore</button></div>
+    <input type="file" id="rsFile" accept="application/json,.json" hidden>
+  </div>
+</details>
+
+</main>
+<script>
+{
+//helpers
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ds(new Date());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const gap=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=n=>Math.round(n).toLocaleString();
+const msg=t=>{$('status').textContent=t};
+
+let cfg=null,days={},picFor=null;
+const urls={};//photo id -> object url
+
+//data lives in localStorage
+const LS='fatloss1';
+function load(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');cfg=o.cfg||null;days=o.days||{}}catch(e){msg('Could not read saved data.')}}
+function save(){try{localStorage.setItem(LS,JSON.stringify({cfg,days}))}catch(e){msg('Phone storage full, could not save.')}render()}
+function day(d){if(!days[d])days[d]={d,m:[],steps:null,h:[false,false,false],kg:null,waist:null};return days[d]}
+
+//photos live in indexeddb
+let idb=null;
+const openDb=()=>new Promise((res,rej)=>{const r=indexedDB.open('fatloss',1);r.onupgradeneeded=()=>r.result.createObjectStore('pics');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const tx=(mode,fn)=>new Promise((res,rej)=>{const t=idb.transaction('pics',mode),r=fn(t.objectStore('pics'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)});
+const putPic=(id,blob)=>tx('readwrite',s=>s.put(blob,id));
+const getPic=id=>tx('readonly',s=>s.get(id));
+const delPic=id=>tx('readwrite',s=>s.delete(id));
+async function picUrl(id){if(urls[id])return urls[id];const b=await getPic(id);if(!b)return null;return urls[id]=URL.createObjectURL(b)}
+
+//weight trend = avg of weigh-ins in the last 7 days of data
+function trendW(){
+  const ws=Object.values(days).filter(x=>x.kg).sort((a,b)=>a.d<b.d?-1:1);
+  if(!ws.length)return cfg?cfg.w:null;
+  const last=ws[ws.length-1].d,rec=ws.filter(x=>gap(x.d,last)<7);
+  return rec.reduce((a,x)=>a+x.kg,0)/rec.length;
+}
+const floor=()=>cfg&&cfg.sex==='f'?1200:1500;
+//mifflin-st jeor burn minus 500, plus weekly tweaks
+function target(){
+  if(!cfg)return null;
+  const w=trendW(),bmr=10*w+6.25*cfg.h-5*cfg.age+(cfg.sex==='m'?5:-161);
+  return Math.max(floor(),Math.round((bmr*cfg.act-500+(cfg.off||0))/10)*10);
+}
+//kg per week from weigh-ins over the last 21 days
+function rate(){
+  const t=today(),ws=Object.values(days).filter(x=>x.kg&&gap(x.d,t)<=21);
+  if(ws.length<3)return null;
+  const xs=ws.map(x=>-gap(x.d,t)),ys=ws.map(x=>x.kg);
+  if(Math.max(...xs)-Math.min(...xs)<10)return null;
+  const n=xs.length,mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;
+  let a=0,b=0;xs.forEach((x,i)=>{a+=(x-mx)*(ys[i]-my);b+=(x-mx)**2});
+  return a/b*7;
+}
+//weekly check suggestion
+function weekly(){
+  if(!cfg)return{t:'Fill in your stats first.',s:null};
+  const since=cfg.adj?gap(cfg.adj,today()):99;
+  if(since<7)return{t:'Last check '+since+' day(s) ago. Next one in '+(7-since)+' day(s). Keep weighing in when you remember.',s:null};
+  const r=rate();
+  if(r===null)return{t:'Weigh in at least 3 times over 10+ days to unlock this. Mornings, after the toilet, before eating.',s:null};
+  const pct=-r/trendW()*100,lbl=(r<=0?'Losing ':'Gaining ')+Math.abs(r).toFixed(2)+' kg/week ('+Math.abs(pct).toFixed(2)+'%). ';
+  if(pct<0.25){
+    if(target()<=floor())return{t:lbl+'Calories are already at the safe minimum, so add about 2,000 steps a day instead of eating less.',s:0};
+    return{t:lbl+'Too slow. Drop the target by 150 kcal.',s:-150};
+  }
+  if(pct>0.8)return{t:lbl+'Too fast, you may lose muscle. Add 150 kcal.',s:150};
+  return{t:lbl+'On track, keep the same target.',s:0};
+}
+
+//weight chart: dots + 7-day average
+function chart(){
+  const svg=$('chart'),W=svg.clientWidth||320,H=170,t=today();
+  const ws=Object.values(days).filter(x=>x.kg&&gap(x.d,t)<=60).sort((a,b)=>a.d<b.d?-1:1);
+  if(ws.length<2){svg.innerHTML='<text x="0" y="90" fill="currentColor" opacity=".6" font-size="14">Log 2+ weigh-ins to see your trend.</text>';return}
+  const ys=ws.map(x=>x.kg),lo=Math.min(...ys)-0.5,hi=Math.max(...ys)+0.5;
+  const X=d=>40+(60-gap(d,t))/60*(W-50),Y=v=>10+(hi-v)/(hi-lo)*(H-30);
+  const avg=ws.map(x=>{const r=ws.filter(y=>gap(y.d,x.d)>=0&&gap(y.d,x.d)<7);return[X(x.d),Y(r.reduce((a,y)=>a+y.kg,0)/r.length)]});
+  svg.innerHTML=
+    `<text x="0" y="16" font-size="12" fill="currentColor" opacity=".6">${hi.toFixed(1)}</text><text x="0" y="${H-18}" font-size="12" fill="currentColor" opacity=".6">${lo.toFixed(1)}</text>`+
+    `<text x="40" y="${H-2}" font-size="12" fill="currentColor" opacity=".6">60 days ago</text><text x="${W-10}" y="${H-2}" font-size="12" text-anchor="end" fill="currentColor" opacity=".6">today</text>`+
+    ws.map(x=>`<circle cx="${X(x.d)}" cy="${Y(x.kg)}" r="3.5" fill="var(--mut)"/>`).join('')+
+    `<polyline fill="none" stroke="var(--acc)" stroke-width="3" points="${avg.map(p=>p.join(',')).join(' ')}"/>`;
+}
+
+//redraw everything from state
+function render(){
+  const t=today(),d=days[t]||{m:[],h:[false,false,false]},eaten=d.m.reduce((a,x)=>a+x.k,0),tg=target();
+  $('dayLbl').textContent='Today · '+new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  if(tg){$('left').textContent=num(Math.abs(tg-eaten));$('leftLbl').textContent=(tg-eaten<0?'kcal over':'kcal left')+' · '+num(eaten)+' eaten of '+num(tg);$('barFill').style.width=Math.min(100,eaten/tg*100)+'%'}
+  else{$('left').textContent=num(eaten);$('leftLbl').textContent='kcal eaten · add your stats at the bottom';$('barFill').style.width='0'}
+  const w=trendW(),r=rate();
+  $('gW').textContent=w?w.toFixed(1)+' kg':'–';
+  if(w&&r!==null)$('gW').textContent+=(r<=0?' ↓':' ↑')+Math.abs(r).toFixed(1)+'/wk';
+  $('gS').textContent=d.steps?num(d.steps):'–';
+  $('gH').textContent=d.h.filter(Boolean).length+'/3';
+  //meals list, photos filled in after
+  $('meals').innerHTML=d.m.map((x,i)=>`<li>${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="ph" data-pic="${i}" aria-label="Add photo">+ photo</button>`}<div class="t"><b>${esc(x.s)}</b> · ${num(x.k)} kcal<br><span class="mut">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</span></div><button class="del" data-del="${i}">Remove</button></li>`).join('');
+  if(idb)document.querySelectorAll('#meals img[data-id]').forEach(async im=>{const u=await picUrl(im.dataset.id);if(u)im.src=u});
+  //habits and steps
+  document.querySelectorAll('#habs button').forEach(b=>b.setAttribute('aria-pressed',!!d.h[b.dataset.i]));
+  if(document.activeElement!==$('steps'))$('steps').value=d.steps??'';
+  $('stepGoal').textContent='goal '+num(cfg?.gs||8000);
+  //waist
+  const wa=Object.values(days).filter(x=>x.waist).sort((a,b)=>a.d<b.d?-1:1);
+  if(wa.length&&cfg){const l=wa[wa.length-1],ratio=l.waist/cfg.h,ch=l.waist-wa[0].waist;
+    $('waistInfo').textContent='Last waist '+l.waist+' cm · waist ÷ height = '+ratio.toFixed(2)+(ratio<0.5?' (under 0.50, good)':' (aim under 0.50)')+(wa.length>1?' · '+(ch<=0?'':'+')+ch.toFixed(1)+' cm since first':'')}
+  else $('waistInfo').textContent='Measure around your belly button, relaxed, once a week. It tracks deep belly fat better than the scale.';
+  //weekly check
+  const wk=weekly();$('wkTxt').textContent=wk.t;$('wkBtn').hidden=wk.s===null;$('wkBtn').textContent=wk.s?((wk.s>0?'+':'')+wk.s+' kcal, apply'):'Got it';
+  //setup form
+  if(cfg&&!$('setup').contains(document.activeElement)){$('sSex').value=cfg.sex;$('sAge').value=cfg.age;$('sH').value=cfg.h;$('sW').value=cfg.w;$('sAct').value=String(cfg.act);$('sG').value=cfg.gs}
+  if(!cfg)$('setup').open=true;
+  if(cfg)$('calcInfo').textContent='Your target now: '+num(tg)+' kcal ('+(cfg.off?(cfg.off>0?'+':'')+cfg.off+' from weekly checks':'no weekly changes yet')+'). Minimum is '+num(floor())+'.';
+  chart();
+}
+
+//log a meal
+function logMeal(k,s){if(!(k>0))return;day(today()).m.push({t:Date.now(),k,s});save();msg(s+' logged · '+num(k)+' kcal')}
+$('sizes').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)logMeal(+b.dataset.k,b.dataset.s)});
+$('ckBtn').addEventListener('click',()=>{const v=Math.round(+$('ck').value);if(v>0){logMeal(v,'Custom');$('ck').value=''}});
+$('meals').addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]'),pic=e.target.closest('[data-pic]');
+  if(del){const m=day(today()).m.splice(+del.dataset.del,1)[0];if(m&&m.p&&idb)delPic(m.p).catch(()=>{});save();msg('Meal removed')}
+  if(pic){if(!idb){msg('Photos are not available in this browser.');return}picFor=+pic.dataset.pic;$('pic').click()}
+});
+
+//photo: shrink then keep in indexeddb
+function shrink(f){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*s|0;c.height=img.height*s|0;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);c.toBlob(b=>b?res(b):rej(new Error('bad image')),'image/jpeg',.75)};img.onerror=()=>rej(new Error('could not read image'));img.src=URL.createObjectURL(f)})}
+$('pic').addEventListener('change',async e=>{
+  const f=e.target.files[0],i=picFor,t=today();e.target.value='';
+  if(!f||i===null)return;
+  try{const id='p'+Date.now();await putPic(id,await shrink(f));const m=day(t).m[i];if(m){m.p=id;save();msg('Photo added')}}
+  catch(err){msg('Photo failed: '+err.message)}
+});
+
+//habits and steps
+$('habs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=day(today());d.h[b.dataset.i]=!d.h[b.dataset.i];save()});
+$('steps').addEventListener('change',()=>{const v=Math.round(+$('steps').value);day(today()).steps=v>0?v:null;save()});
+
+//body
+$('kgBtn').addEventListener('click',()=>{const v=+$('kg').value;if(v>20&&v<400){day(today()).kg=v;$('kg').value='';save();msg('Weight saved')}});
+$('waistBtn').addEventListener('click',()=>{const v=+$('waist').value;if(v>30&&v<300){day(today()).waist=v;$('waist').value='';save();msg('Waist saved')}});
+$('wkBtn').addEventListener('click',()=>{const wk=weekly();if(!cfg||wk.s===null)return;cfg.off=(cfg.off||0)+wk.s;cfg.adj=today();save();msg(wk.s?'Target changed by '+wk.s+' kcal':'Checked, see you next week')});
+
+//stats
+$('sBtn').addEventListener('click',()=>{
+  const v={sex:$('sSex').value,age:+$('sAge').value,h:+$('sH').value,w:+$('sW').value,act:+$('sAct').value,gs:+$('sG').value||8000};
+  if(!(v.age>12&&v.h>100&&v.w>20)){msg('Fill in age, height and weight.');return}
+  const first=!cfg;cfg=Object.assign({off:0,adj:today()},cfg||{},v);
+  if(first&&!day(today()).kg)day(today()).kg=v.w;
+  $('setup').open=false;save();msg('Stats saved');
+});
+
+//backup: data + photos in one json file
+const toData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+$('bkBtn').addEventListener('click',async()=>{
+  const pics={};
+  if(idb)for(const d of Object.values(days))for(const m of d.m)if(m.p){const b=await getPic(m.p).catch(()=>null);if(b)pics[m.p]=await toData(b)}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,cfg,days,pics})],{type:'application/json'}));
+  a.download='fatloss-backup-'+today()+'.json';a.click();msg('Backup downloaded');
+});
+$('rsBtn').addEventListener('click',()=>$('rsFile').click());
+$('rsFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());if(!o.days)throw new Error('not a backup file');
+    if(!confirm('Replace everything on this phone with this backup?'))return;
+    cfg=o.cfg||null;days=o.days;
+    if(idb&&o.pics)for(const[id,u]of Object.entries(o.pics))await putPic(id,await (await fetch(u)).blob());
+    save();msg('Backup restored');
+  }catch(err){msg('Restore failed: '+err.message)}
+});
+
+//start
+load();render();
+new ResizeObserver(()=>chart()).observe($('chart'));
+openDb().then(d=>{idb=d;render()}).catch(()=>msg('Photos are not available in this browser.'));
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
