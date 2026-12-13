@@ -36,36 +36,46 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 
 <!-- order: the menu board -->
 <style>
-.band{background:var(--mustard);color:var(--ink);border-radius:18px;padding:14px 18px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-.band.over{background:var(--ketchup);color:#fff}
+.band{background:var(--mustard);color:var(--ink);border-radius:18px;padding:14px 18px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 12px}
+.gauge{flex:1 0 100%;height:10px;border-radius:9px;background:rgba(43,27,19,.18);overflow:hidden}
+.gauge i{display:block;height:100%;background:var(--ink);transform-origin:left;transition:transform .3s cubic-bezier(.2,0,0,1)}
 .band .num{font-size:64px;line-height:.95}
 .band .lbl{font-weight:700;font-size:15px}
 .band .side{text-align:right;font-size:14px;font-weight:600;line-height:1.3}
 .stk{display:inline-block;margin-top:6px;background:var(--ink);color:var(--mustard);border-radius:99px;padding:2px 10px;font-weight:800}
-.band.over .stk{background:#fff;color:var(--ketchup)}
 .snap{margin-top:12px;width:100%;display:flex;align-items:center;gap:14px;background:var(--ketchup);color:#fff;border-radius:18px;padding:12px 16px;text-align:left}
 .snap svg{width:52px;height:52px;flex:none}
 .snap b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:28px;display:block;line-height:1.05}
 .snap span{font-size:14px;opacity:.9}
-.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
-.item{position:relative;background:#fff;color:var(--ink);border-radius:18px;padding:10px 12px 12px;text-align:left;min-height:126px;display:flex;flex-direction:column;justify-content:flex-end}
+.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;margin-top:12px}
+.item{position:relative;background:#fff;color:var(--ink);border-radius:18px;padding:10px 12px 12px;text-align:left;min-height:126px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:0 5px 0 #d8cdc0;transition:transform .22s cubic-bezier(.34,1.56,.64,1),box-shadow .22s cubic-bezier(.34,1.56,.64,1)}
 .item svg{width:58px;height:58px;position:absolute;top:10px;left:10px}
 .item b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:27px;line-height:1}
 .item span{font-size:13px;color:#6d5a4c;line-height:1.25;margin-top:2px}
 .tag{position:absolute;top:10px;right:10px;background:var(--mustard);color:var(--ink);font-weight:800;font-size:14px;border-radius:99px;padding:3px 9px}
 .item.junk .tag{background:var(--ketchup);color:#fff}
-.item:active,.snap:active{transform:scale(.97)}
+.item:active{transform:translateY(4px) scale(.98);box-shadow:0 1px 0 #d8cdc0;transition-duration:.1s}
+.snap{box-shadow:0 5px 0 #8f170e;transition:transform .22s cubic-bezier(.34,1.56,.64,1),box-shadow .22s cubic-bezier(.34,1.56,.64,1)}
+.snap:active{transform:translateY(4px);box-shadow:0 1px 0 #8f170e;transition-duration:.1s}
+.usual{margin-top:12px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--paper);color:var(--ink);border-radius:16px;padding:10px 16px;text-align:left;box-shadow:0 5px 0 #cdbfae;transition:transform .22s cubic-bezier(.34,1.56,.64,1),box-shadow .22s cubic-bezier(.34,1.56,.64,1)}
+.usual:active{transform:translateY(4px);box-shadow:0 1px 0 #cdbfae;transition-duration:.1s}
+.usual small{display:block;font-size:13px;color:#7a6a5d}
+.usual b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;line-height:1.1;display:block}
+.usual .tag2{flex:none;background:var(--mustard);font-weight:800;font-size:14px;border-radius:99px;padding:3px 10px}
 </style>
 <section class="screen" id="s-order" aria-label="Order">
   <div class="band" id="band">
     <div><div class="num disp" id="left">–</div><div class="lbl" id="leftLbl">kcal left today</div></div>
     <div class="side" id="bandSide"></div>
+    <div class="gauge" aria-hidden="true"><i id="gauge"></i></div>
   </div>
 
   <button class="snap" id="snapBtn">
     <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="18" width="52" height="36" rx="7" fill="#fff"/><path d="M22 18l4-7h12l4 7z" fill="#fff"/><circle cx="32" cy="36" r="12" fill="#d62718"/><circle cx="32" cy="36" r="7" fill="#fff"/><circle cx="49" cy="26" r="2.5" fill="#d62718"/></svg>
     <div><b>Snap a meal</b><span>Photo first, then pick the size</span></div>
   </button>
+
+  <button class="usual" id="usual" hidden></button>
 
   <div class="menu" id="menu">
     <button class="item" data-k="300" data-s="Small">
@@ -97,14 +107,27 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 
 <!-- today: the receipt -->
 <style>
-.receipt{--s:9px;background:var(--paper);color:var(--ink);font-family:"Courier Prime","Courier New",monospace;font-size:15px;padding:18px 16px calc(18px + var(--s));border-radius:4px 4px 0 0;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/calc(2*var(--s)) 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/calc(2*var(--s)) 100%}
+.receipt{--s:9px;position:relative;background:var(--paper);color:var(--ink);font-family:"Courier Prime","Courier New",monospace;font-size:15px;padding:18px 16px calc(18px + var(--s));border-radius:4px 4px 0 0;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/calc(2*var(--s)) 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/calc(2*var(--s)) 100%}
 .receipt .head{text-align:center;line-height:1.35}
 .receipt .head b{font-size:19px}
 .dash{border:0;border-top:2px dashed #b9ab9d;margin:12px 0}
 .lines{list-style:none;margin:0;padding:0}
 .lines li{display:flex;align-items:center;gap:8px;padding:5px 0}
 .lines li.print{animation:print .55s cubic-bezier(.2,.8,.3,1)}
-@keyframes print{from{clip-path:inset(0 0 100% 0);transform:translateY(-10px);background:#f2a90033}to{clip-path:inset(0 0 0 0)}}
+@keyframes print{from{max-height:0;padding-block:0;clip-path:inset(0 0 100% 0);transform:translateY(-10px);background:#f2a90033}to{max-height:80px;clip-path:inset(0 0 0 0)}}
+.foot{text-align:center;margin:0;font-size:14px}
+.stamp{display:block;width:max-content;margin:14px auto 4px;border:3px solid var(--lettuce);color:var(--lettuce);font:700 18px "Courier Prime",monospace;padding:4px 14px;border-radius:6px;transform:rotate(-6deg);opacity:.9;text-align:center;line-height:1.15;pointer-events:none}
+.stamp small{display:block;font-size:12px}
+.stamp.slam{animation:slam .5s cubic-bezier(.3,1.5,.5,1)}
+@keyframes slam{from{transform:rotate(-6deg) scale(2.6);opacity:0}}
+.streak{margin-top:20px;background:var(--board2);border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 12px}
+.streak .disp{font-size:46px;line-height:1;color:var(--mustard);margin-right:8px}
+.streak .lbl{font-weight:700}
+.streak p{grid-column:1/-1;margin:0}
+.passes{display:flex;gap:6px}
+.pass{width:34px;height:46px;border-radius:6px;border:2px dashed var(--soft);display:grid;place-items:center;color:var(--soft)}
+.pass.on{border:2px solid var(--paper);background:var(--paper);color:var(--ink)}
+.pass svg{width:20px;height:20px}
 .lines .nm{flex:1}
 .lines .k{font-weight:700}
 .lines img{width:40px;height:40px;object-fit:cover;border-radius:4px;flex:none}
@@ -122,6 +145,8 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .chip[aria-pressed=true]{background:var(--lettuce);border-color:var(--lettuce)}
 .chip[aria-pressed=true] i{background:#fff;border-color:#fff;color:var(--lettuce);animation:pop .35s cubic-bezier(.3,1.8,.5,1)}
 @keyframes pop{from{transform:scale(.2)}}
+.chip.shine{background-image:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);background-size:250% 100%;background-repeat:no-repeat;animation:shine .9s ease-out}
+@keyframes shine{from{background-position:120% 0}to{background-position:-120% 0}}
 .meter{height:10px;border-radius:9px;background:var(--board2);overflow:hidden;margin-top:8px}
 .meter i{display:block;height:100%;width:0;background:var(--mustard)}
 </style>
@@ -135,6 +160,14 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
     <div class="tot"><span>Eaten</span><span id="rEat">0</span></div>
     <div class="tot"><span>Daily target</span><span id="rTg">–</span></div>
     <div class="tot big"><span id="rLeftLbl">Left</span><span id="rLeft">–</span></div>
+    <hr class="dash">
+    <p class="foot" id="rFoot"></p>
+    <div class="stamp" id="fullStamp" hidden>Full ticket<small>2+ meals logged</small></div>
+  </div>
+  <div class="streak">
+    <div><span class="disp" id="sNum">0</span><span class="lbl" id="sLbl">day streak</span></div>
+    <div class="passes" id="passes"></div>
+    <p class="note" id="sInfo"></p>
   </div>
   <div class="extras">
     <h2>Extras</h2>
@@ -307,6 +340,8 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .badge{position:absolute;top:5px;left:calc(50% + 5px);min-width:20px;height:20px;border-radius:10px;background:var(--ketchup);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;padding:0 5px}
 .fly{position:fixed;z-index:40;left:0;top:0;background:var(--paper);color:var(--ink);font:700 17px "Courier Prime",monospace;padding:6px 12px;border-radius:4px;pointer-events:none;box-shadow:0 8px 18px rgba(0,0,0,.4);white-space:nowrap}
 .cf{position:fixed;z-index:41;width:10px;height:16px;border-radius:2px;pointer-events:none}
+.bigstamp{position:fixed;left:50%;top:38%;z-index:42;pointer-events:none;border:5px solid var(--ketchup);color:var(--ketchup);background:rgba(250,247,240,.94);font:400 40px Anton,Impact,sans-serif;padding:8px 20px;border-radius:12px;text-align:center;line-height:1;white-space:nowrap}
+.bigstamp small{display:block;font:700 15px "Courier Prime",monospace;margin-top:6px}
 </style>
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button id="undoBtn">Undo</button></div>
 <nav class="tabs" role="tablist" aria-label="Screens">
@@ -330,7 +365,7 @@ const gap=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=n=>Math.round(n).toLocaleString();
 
-let cfg=null,days={},picFor=null,pending=null,undo=null,toastT=0,fresh=null,bandAnim=false,shown=null,countT=0;
+let cfg=null,days={},picFor=null,pending=null,undo=null,toastT=0,fresh=null,bandAnim=false,shown=null,countT=0,stampNew=false;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const urls={};//photo id -> object url
@@ -390,12 +425,40 @@ function weekly(){
   return{t:lbl+'On track. Keep the same target.',s:0,ok:true};
 }
 
-//logging streak: days in a row with at least one meal
-function streak(){
-  const d=new Date();let n=0;
-  if(!(days[today()]&&days[today()].m.length))d.setDate(d.getDate()-1);
-  while(days[ds(d)]&&days[ds(d)].m&&days[ds(d)].m.length){n++;d.setDate(d.getDate()-1)}
-  return n;
+//streak stats: a kitchen pass (earned every 5 logged days, max 2) saves a missed day
+const logged=k=>!!(days[k]&&days[k].m&&days[k].m.length);
+function stats(){
+  const t=today(),first=Object.keys(days).filter(logged).sort()[0];
+  let cur=0,longest=0,total=0,fr=0,n5=0;
+  if(first)for(const d=parse(first);ds(d)<=t;d.setDate(d.getDate()+1)){
+    const k=ds(d);
+    if(logged(k)){cur++;total++;if(++n5===5){n5=0;fr=Math.min(2,fr+1)}}
+    else if(k<t){if(fr>0)fr--;else cur=0}
+    longest=Math.max(longest,cur);
+  }
+  let wk=0;const w=new Date();for(let i=0;i<7;i++){if(logged(ds(w)))wk++;w.setDate(w.getDate()-1)}
+  return{cur,longest,total,fr,wk,next:5-n5};
+}
+const streak=()=>stats().cur;
+
+//usual meal around this time, from the last 14 days
+function usual(){
+  const now=new Date(),h=now.getHours()+now.getMinutes()/60,t=today(),cnt={};
+  for(let i=1;i<=14;i++){const d=new Date();d.setDate(d.getDate()-i);const x=days[ds(d)];if(!x)continue;
+    for(const m of x.m){const mt=new Date(m.t),mh=mt.getHours()+mt.getMinutes()/60,diff=Math.min(Math.abs(mh-h),24-Math.abs(mh-h));
+      if(diff<=2){const key=m.s+'|'+m.k;cnt[key]=(cnt[key]||0)+1}}}
+  let best=null;for(const[key,c]of Object.entries(cnt))if(c>=2&&(!best||c>best.c)){const i=key.lastIndexOf('|');best={s:key.slice(0,i),k:+key.slice(i+1),c}}
+  if(!best)return null;
+  //skip if already logged in this window today
+  const td=days[t];if(td&&td.m.some(m=>m.s===best.s&&m.k===best.k&&Math.abs(new Date(m.t).getHours()-now.getHours())<=2))return null;
+  return best;
+}
+
+//one receipt footer line per day
+const QUIPS=['Thank you for dining honestly.','Every order counts. Even the fries.','Honest logs beat perfect ones.','Kitchen notes: rough is fine, skipped is not.','Order up! Your data is looking solid.','The scale lies daily. The trend tells the truth.','Small wins, rung up one tap at a time.','No judgement at this counter.','Logged is better than perfect.','Come back tomorrow. Same menu, same you.','Your future self says thanks for the receipt.','Consistency is the secret sauce.','One tap a meal keeps the guesswork away.','Today counts, whatever you ordered.','Five days a week is enough to win.','Fresh receipt, fresh start.','Water is free. Refills are unlimited.','Walk it off? Every step counts too.','Honest numbers make better targets.','The kitchen is proud of you.'];
+function footer(d){
+  if(d.m.some(x=>x.s==='Junk'||x.s==='Sugary drink'))return 'Treat rung up honestly. No shame tax here.';
+  return QUIPS[Math.floor(parse(today()).getTime()/864e5)%QUIPS.length];
 }
 
 //weight chart: dots + 7-day average
@@ -417,13 +480,22 @@ function chart(){
 function render(){
   const t=today(),d=days[t]||{m:[],h:[false,false,false]},eaten=d.m.reduce((a,x)=>a+x.k,0),tg=target(),left=tg?tg-eaten:null;
   //order band
-  $('band').classList.toggle('over',left!==null&&left<0);
-  const val=tg?Math.abs(left):eaten,st=streak(),stk=st>=2?'<br><span class="stk">'+st+'-day streak</span>':'';
+  const ss=stats(),val=tg?Math.abs(left):eaten,st=ss.cur,stk=st>=2?'<br><span class="stk">'+st+'-day streak</span>':'';
   if(bandAnim&&shown!==null&&!still)countTo(shown,val);else $('left').textContent=num(val);
   shown=val;bandAnim=false;
-  $('leftLbl').textContent=tg?(left<0?'kcal over today':'kcal left today'):'kcal eaten today';
+  $('leftLbl').textContent=tg?(left<0?'kcal over, logged honestly':'kcal left today'):'kcal eaten today';
+  $('gauge').style.transform='scaleX('+(tg?Math.max(0,Math.min(1,left/tg)):0)+')';
   $('bandSide').innerHTML=tg?num(eaten)+' eaten<br>of '+num(tg)+stk:'Add your stats in Me'+stk;
   $('badge').hidden=!d.m.length;$('badge').textContent=d.m.length;
+  //usual tile
+  const u=usual();$('usual').hidden=!u;
+  if(u)$('usual').innerHTML=`<span><small>Your usual around now</small><b>${esc(u.s)}</b></span><span class="tag2">${num(u.k)}</span>`;
+  //receipt extras and streak card
+  $('rFoot').textContent=footer(d);$('fullStamp').hidden=d.m.length<2;
+  $('sNum').textContent=ss.cur;
+  const pass='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M10 7v10" stroke-dasharray="2 2"/></svg>';
+  $('passes').innerHTML=[0,1].map(i=>`<span class="pass${i<ss.fr?' on':''}" aria-label="${i<ss.fr?'Kitchen pass ready':'Empty pass slot'}">${pass}</span>`).join('');
+  $('sInfo').textContent=ss.wk+' of 7 days logged this week. Longest streak: '+ss.longest+'. Total: '+ss.total+' day'+(ss.total===1?'':'s')+'. Kitchen passes save your streak on a missed day'+(ss.fr<2?'; next one in '+ss.next+' logged day'+(ss.next===1?'':'s')+'.':'. You have the max of 2.');
   //receipt
   $('rDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
   $('lines').innerHTML=d.m.length?d.m.map((x,i)=>`<li data-t="${x.t}">${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="cam" data-pic="${i}" aria-label="Add photo to ${esc(x.s)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>`}<span class="nm">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} ${esc(x.s)}</span><span class="k">${num(x.k)}</span><button class="x" data-del="${i}" aria-label="Remove ${esc(x.s)}">×</button></li>`).join(''):'<li class="empty">Nothing ordered yet. Tap Order to log a meal.</li>';
@@ -454,7 +526,8 @@ function show(name){
   document.querySelectorAll('.screen').forEach(s=>s.hidden=s.id!=='s-'+name);
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));
   if(name==='body')chart();
-  if(name==='today'&&fresh){const li=document.querySelector('#lines li[data-t="'+fresh+'"]');fresh=null;if(li){li.classList.remove('print');void li.offsetWidth;li.classList.add('print')}}
+  if(name==='today'&&fresh){const li=document.querySelector('#lines li[data-t="'+fresh+'"]');fresh=null;if(li){li.classList.remove('print');void li.offsetWidth;li.classList.add('print')}
+    if(stampNew){stampNew=false;const st=$('fullStamp');st.classList.remove('slam');void st.offsetWidth;st.classList.add('slam')}}
 }
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)show(b.dataset.tab)});
 
@@ -472,7 +545,8 @@ function countTo(a,b){
 //a receipt ticket flies into the today tab
 function fly(from,txt){
   const tab=document.querySelector('[data-tab="today"]');
-  const bump=()=>{if(!still)tab.animate([{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],{duration:300,easing:'ease-out'})};
+  const spring='cubic-bezier(.42,1.67,.21,.9)';
+  const bump=()=>{if(still)return;tab.animate([{transform:'scale(1)'},{transform:'scale(1.25)'},{transform:'scale(1)'}],{duration:350,easing:spring});$('badge').animate([{transform:'scale(.3)'},{transform:'scale(1)'}],{duration:350,easing:spring})};
   if(still||!from){bump();return}
   const a=from.getBoundingClientRect(),b=tab.getBoundingClientRect();
   const x0=a.left+a.width/2,y0=a.top+a.height/2,dx=b.left+b.width/2-x0,dy=b.top+b.height/2-y0;
@@ -494,7 +568,16 @@ function confetti(){
     c.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${Math.random()*540}deg)`,opacity:1,offset:.5},{transform:`translate(${dx*1.3}px,${dy+320}px) rotate(${Math.random()*900}deg)`,opacity:0}],{duration:1100+Math.random()*500,easing:'cubic-bezier(.2,.6,.4,1)'}).onfinish=()=>c.remove();
   }
 }
-function celebrate(msg){confetti();buzz([30,60,30,60,80]);toast(msg)}
+//rubber stamp slams onto the screen
+function bigStamp(t,sub){
+  if(still)return;
+  const el=document.createElement('div');el.className='bigstamp';el.textContent=t;
+  if(sub){const sm=document.createElement('small');sm.textContent=sub;el.appendChild(sm)}
+  document.body.appendChild(el);
+  const r='translate(-50%,-50%) rotate(-8deg)';
+  el.animate([{transform:r+' scale(2.6)',opacity:0},{transform:r+' scale(.94)',opacity:1,offset:.22},{transform:r+' scale(1)',opacity:1,offset:.32},{transform:r+' scale(1)',opacity:1,offset:.85},{transform:r+' scale(1)',opacity:0}],{duration:1900,easing:'ease-out'}).onfinish=()=>el.remove();
+}
+function celebrate(msg,stamp,sub){confetti();buzz([18,40,18,40,35]);toast(msg);if(stamp)bigStamp(stamp,sub)}
 
 //sheets
 let lastFocus=null;
@@ -507,14 +590,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
 //log a meal, optional photo id
 function logMeal(k,s,p,from){
   if(!(k>0))return;
-  const t=today(),m={t:Date.now(),k,s},first=!day(t).m.length;if(p)m.p=p;
-  day(t).m.push(m);fresh=m.t;bandAnim=true;save();buzz(25);fly(from,'+'+num(k));
+  const t=today(),m={t:Date.now(),k,s},first=!day(t).m.length,frBefore=first?stats().fr:0;if(p)m.p=p;
+  day(t).m.push(m);fresh=m.t;bandAnim=true;if(day(t).m.length===2)stampNew=true;
+  save();buzz(first?[15,45,28]:14);fly(from,'+'+num(k));
   const un=()=>{const a=day(t).m,i=a.indexOf(m);if(i>-1)a.splice(i,1);if(p&&idb)delPic(p).catch(()=>{});bandAnim=true;save()};
-  const st=streak();
-  if(first&&[3,7,14,21,30,50,75,100,150,200,365].includes(st))setTimeout(()=>{celebrate(st+'-day logging streak. Keep it going!');undo=un;$('undoBtn').hidden=false},650);
+  const ss=first?stats():null;
+  if(ss&&[3,7,14,21,30,50,75,100,150,200,365].includes(ss.cur))setTimeout(()=>{celebrate(ss.cur+'-day logging streak. Keep it going!',ss.cur+'-day streak','Order up!');undo=un;$('undoBtn').hidden=false},650);
+  else if(ss&&ss.fr>frBefore)setTimeout(()=>{toast('Kitchen pass earned! It saves your streak if you miss a day.',un)},650);
   else toast(s+' added, '+num(k)+' kcal',un);
 }
 $('menu').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logMeal(+b.dataset.k,b.dataset.s,null,b)});
+$('usual').addEventListener('click',()=>{const u=usual();if(u)logMeal(u.k,u.s,null,$('usual'))});
 $('customBtn').addEventListener('click',()=>{$('ck').value='';openSheet('kcalSheet')});
 $('ckBtn').addEventListener('click',()=>{const v=Math.round(+$('ck').value);if(v>0&&v<5000){closeSheets();logMeal(v,'Custom',null,$('customBtn'))}else $('ck').focus()});
 $('ck').addEventListener('keydown',e=>{if(e.key==='Enter')$('ckBtn').click()});
@@ -586,13 +672,13 @@ $('lines').addEventListener('click',e=>{
 });
 
 //extras
-$('habs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const d=day(today()),on=!d.h[b.dataset.i];d.h[b.dataset.i]=on;save();if(on){buzz(15);if(d.h.every(Boolean))celebrate('All 3 habits done today!')}});
+$('habs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const d=day(today()),on=!d.h[b.dataset.i];d.h[b.dataset.i]=on;save();if(on){buzz(15);if(d.h.every(Boolean)){celebrate('All 3 habits done today!');if(!still)document.querySelectorAll('#habs .chip').forEach(c=>{c.classList.remove('shine');void c.offsetWidth;c.classList.add('shine');setTimeout(()=>c.classList.remove('shine'),1000)})}}});
 $('steps').addEventListener('change',()=>{const v=Math.round(+$('steps').value);day(today()).steps=v>0?v:null;save();toast('Steps saved')});
 
 //body
 $('kgBtn').addEventListener('click',()=>{const v=+$('kg').value;if(v>20&&v<400){day(today()).kg=v;$('kg').value='';save();toast('Weight saved')}else toast('Enter your weight in kg, like 84.5')});
 $('waistBtn').addEventListener('click',()=>{const v=+$('waist').value;if(v>30&&v<300){day(today()).waist=v;$('waist').value='';save();toast('Waist saved')}else toast('Enter your waist in cm, like 96')});
-$('wkBtn').addEventListener('click',()=>{const wk=weekly();if(!cfg||wk.s===null)return;cfg.off=(cfg.off||0)+wk.s;cfg.adj=today();save();if(wk.ok)celebrate('On track. Target kept, see you next week!');else toast(wk.s?'Target '+(wk.s>0?'raised':'lowered')+' by 150 kcal':'Target kept. Next check in 7 days.')});
+$('wkBtn').addEventListener('click',()=>{const wk=weekly();if(!cfg||wk.s===null)return;cfg.off=(cfg.off||0)+wk.s;cfg.adj=today();save();if(wk.ok)celebrate('On track. Target kept, see you next week!','On track','Weekly check passed');else toast(wk.s?'Target '+(wk.s>0?'raised':'lowered')+' by 150 kcal':'Target kept. Next check in 7 days.')});
 
 //stats
 function saveStats(p,gs){
@@ -629,6 +715,10 @@ $('rsFile').addEventListener('change',async e=>{
 
 //start
 load();render();aiShow();
+//long-press shortcuts on the app icon open ?quick=600 etc
+{const QN={150:'Sugary drink',300:'Small',600:'Medium',900:'Big',1200:'Junk'},qk=+new URLSearchParams(location.search).get('quick');
+  if(location.search)history.replaceState(null,'',location.pathname);
+  if(QN[qk]&&cfg)setTimeout(()=>logMeal(qk,QN[qk],null,document.querySelector('#menu [data-k="'+qk+'"]')),450);}
 if(!cfg){$('welcome').hidden=false;$('wAge').focus()}
 new ResizeObserver(()=>chart()).observe($('chart'));
 openDb().then(d=>{idb=d;render()}).catch(()=>{});

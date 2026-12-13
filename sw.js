@@ -1,5 +1,5 @@
 //bump this when you change any file, so phones get the update
-const V='fatloss-v5';
+const V='fatloss-v6';
 const FILES=['./','index.html','manifest.json','icon-192.png','icon-512.png','fonts/anton.woff2','fonts/courier-400.woff2','fonts/courier-700.woff2'];
 
 //save app files for offline use
