@@ -1,6 +1,6 @@
 //cloudflare worker: photo -> gemini -> food + kcal
 //secrets (set in cloudflare, never in code): GEMINI_API_KEY, APP_CODE
-//optional text variable: MODEL (default gemini-flash-latest)
+//optional text variables: MODEL (default gemini-flash-latest), THINKING (default low)
 
 const ORIGIN = 'https://yfgit-sudo.github.io';
 
@@ -37,6 +37,7 @@ export default {
 
     //only requests with your app code get through
     if (!env.APP_CODE || req.headers.get('X-App-Code') !== env.APP_CODE) return out({ error: 'wrong app code' }, 401);
+    if (!env.GEMINI_API_KEY) return out({ error: 'GEMINI_API_KEY secret is missing in cloudflare' }, 500);
 
     //read the photo (base64 jpeg)
     let body;
@@ -44,27 +45,43 @@ export default {
     const img = String(body.image || '');
     if (!img || img.length > 1500000) return out({ error: 'photo missing or too big' }, 400);
 
-    //ask gemini for structured json
+    //ask gemini for structured json, low thinking for speed
     const model = env.MODEL || 'gemini-flash-latest';
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    const ask = think => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
       body: JSON.stringify({
         contents: [{ parts: [{ text: PROMPT }, { inlineData: { mimeType: 'image/jpeg', data: img } }] }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA }
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: SCHEMA,
+          ...(think ? { thinkingConfig: { thinkingLevel: env.THINKING || 'low' } } : {})
+        }
       })
     });
-    if (r.status === 429) return out({ error: 'daily free limit reached' }, 429);
-    if (!r.ok) return out({ error: 'gemini error ' + r.status }, 502);
+    const t0 = Date.now();
+    let r = await ask(true);
+    //model may not accept the thinking setting, retry once without it
+    if (r.status === 400) r = await ask(false);
+    const ms = Date.now() - t0;
+
+    if (!r.ok) {
+      let why = '';
+      try { why = (await r.json()).error.message; } catch {}
+      const msg = r.status === 429 ? 'daily free limit reached' : 'gemini error ' + r.status;
+      return out({ error: msg, detail: String(why).slice(0, 200), ms, model }, r.status === 429 ? 429 : 502);
+    }
 
     //clean up the answer before sending it back
     let a;
-    try { a = JSON.parse((await r.json()).candidates[0].content.parts[0].text); } catch { return out({ error: 'could not read the answer' }, 502); }
+    try { a = JSON.parse((await r.json()).candidates[0].content.parts[0].text); } catch { return out({ error: 'could not read the answer', ms, model }, 502); }
     return out({
       food: String(a.food || 'meal').slice(0, 60),
       kcal: Math.max(0, Math.min(3000, Math.round(Number(a.kcal) || 0))),
       size: a.size,
-      sure: a.sure
+      sure: a.sure,
+      ms,
+      model
     });
   }
 };

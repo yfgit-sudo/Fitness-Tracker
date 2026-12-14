@@ -269,6 +269,8 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
     </div>
     <div class="row" style="margin-top:10px"><button class="btn" id="aiSave" style="flex:1">Turn on</button><button class="btn ghost" id="aiOff" style="flex:1">Turn off</button></div>
     <p class="note" id="aiState"></p>
+    <div class="row" style="margin-top:10px"><button class="btn ghost" id="aiTest" style="flex:1">Test Photo AI</button><button class="btn ghost" id="dbgBtn" aria-pressed="false" style="flex:1">Timing details: off</button></div>
+    <p class="note" id="aiTestOut" style="white-space:pre-line" role="status"></p>
   </div>
   <div class="card">
     <h2>Backup</h2>
@@ -296,6 +298,8 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .aibox{clear:both;background:#fff;border:2px solid var(--mustard);border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:16px}
 .aibox .sure{color:#7a6a5d;font-size:14px}
 .aibox .btn{display:block;width:100%;margin-top:10px;background:var(--ketchup);color:#fff;font-size:17px}
+.aibox .dbg{display:block;margin-top:8px;font:12px "Courier Prime",monospace;color:#7a6a5d}
+.aibox #aiRetry{background:var(--ink)}
 .sizes button.pick{border-color:var(--ketchup);background:#fff3f1}
 .sheet input{background:#fff;border-color:#e5dccf;color:var(--ink);font-size:24px}
 .sheet .cancel{width:100%;min-height:48px;margin-top:10px;color:#7a6a5d;font-weight:600}
@@ -584,7 +588,7 @@ function render(){
   $('pauseBtn').textContent=pz?'Resume my streak':'Pause my streak';
   $('pauseInfo').textContent=pz?'Paused since '+parse(cur.from).toLocaleDateString(undefined,{day:'numeric',month:'short'})+'. Missed days don\'t count while paused.':'Going on holiday or feeling sick? Pause so missed days don\'t break your streak or use up kitchen passes.';
   if(ui.best)$('sInfo').textContent+=' Fastest log: '+ui.best.toFixed(1)+'s.';
-  $('soundBtn').textContent=ui.sound?'Sounds are on':'Sounds are off';$('soundBtn').setAttribute('aria-pressed',!!ui.sound);
+  $('soundBtn').textContent=ui.sound?'Sounds are on':'Sounds are off';$('dbgBtn').textContent='Timing details: '+(ui.debug?'on':'off');$('dbgBtn').setAttribute('aria-pressed',!!ui.debug);$('soundBtn').setAttribute('aria-pressed',!!ui.sound);
   chart();
 }
 
@@ -694,7 +698,7 @@ $('ckBtn').addEventListener('click',()=>{const v=Math.round(+$('ck').value);if(v
 $('ck').addEventListener('keydown',e=>{if(e.key==='Enter')$('ckBtn').click()});
 
 //snap: photo first, then size
-function shrink(f){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*s|0;c.height=img.height*s|0;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);c.toBlob(b=>b?res(b):rej(new Error('That file is not an image.')),'image/jpeg',.75)};img.onerror=()=>rej(new Error('That file is not an image.'));img.src=URL.createObjectURL(f)})}
+function shrink(f,max){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,(max||800)/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*s|0;c.height=img.height*s|0;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);c.toBlob(b=>b?res(b):rej(new Error('That file is not an image.')),'image/jpeg',.75)};img.onerror=()=>rej(new Error('That file is not an image.'));img.src=URL.createObjectURL(f)})}
 function snap(){if(!idb){toast('Photos need storage this browser is blocking.');return}picFor=null;$('pic').click()}
 $('snapBtn').addEventListener('click',snap);$('fabSnap').addEventListener('click',snap);
 $('pic').addEventListener('change',async e=>{
@@ -714,7 +718,7 @@ async function logPending(k,s){
   try{await putPic(id,blob);logMeal(k,s,id,$('fabSnap'))}catch(err){toast('Photo not saved: '+err.message)}
 }
 $('sizes').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logPending(+b.dataset.k,b.dataset.s)});
-$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food)});
+$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food);if(e.target.closest('#aiRetry')&&pending)aiAsk(pending)});
 
 //photo ai: settings live in localStorage only
 const AIK='fatloss-ai';
@@ -732,25 +736,61 @@ $('aiOff').addEventListener('click',()=>{ai=null;try{localStorage.removeItem(AIK
 const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(b)});
 //ask the worker what the food is, never blocks manual logging
 async function aiAsk(blob){
-  const box=$('aiBox'),seq=++aiSeq;aiRes=null;
+  const box=$('aiBox'),seq=++aiSeq,t0=performance.now();aiRes=null;
   document.querySelectorAll('#sizes button').forEach(b=>b.classList.remove('pick'));
   if(!ai){box.hidden=true;return}
   box.hidden=false;
-  if(!navigator.onLine){box.textContent="You're offline, so no photo check. Pick a size.";return}
-  box.textContent='Checking your photo…';$('prevWrap').classList.add('scan');
-  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),20000);
+  if(!navigator.onLine){box.textContent="You're offline, so no photo check. Your photo is kept, pick a size.";return}
+  $('prevWrap').classList.add('scan');
+  const tick=()=>{box.textContent='Checking your photo… '+Math.round((performance.now()-t0)/1000)+'s'};tick();
+  const iv=setInterval(()=>{if(seq===aiSeq&&!aiRes)tick()},1000);
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),35000);
   try{
-    const r=await fetch(ai.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':ai.code},body:JSON.stringify({image:await b64(blob)}),signal:ctl.signal});
-    const j=await r.json().catch(()=>({}));
+    const j=await aiCall(await shrink(blob,512),ctl.signal);
     if(seq!==aiSeq||$('sizeSheet').hidden)return;
-    if(!r.ok)throw new Error(j.error||'error '+r.status);
-    if(!(j.kcal>0)){box.textContent="That doesn't look like food. Pick a size if it is.";return}
+    clearInterval(iv);
+    const sec=((performance.now()-t0)/1000).toFixed(1),dbg=ui.debug?`<span class="dbg">Took ${sec}s (Gemini ${((j.ms||0)/1000).toFixed(1)}s, ${esc(j.model||'?')})</span>`:'';
+    if(!(j.kcal>0)){box.innerHTML="That doesn't look like food. Pick a size if it is."+dbg;return}
     aiRes=j;
-    box.innerHTML=`<b>${esc(j.food)}</b>, about ${num(j.kcal)} kcal <span class="sure">(${esc(j.sure)} confidence)</span><button class="btn" id="aiLog">Log ${num(j.kcal)} kcal</button>`;
+    box.innerHTML=`<b>${esc(j.food)}</b>, about ${num(j.kcal)} kcal <span class="sure">(${esc(j.sure)} confidence)</span><button class="btn" id="aiLog">Log ${num(j.kcal)} kcal</button>${dbg}`;
     document.querySelectorAll('#sizes button').forEach(b=>b.classList.toggle('pick',b.dataset.s===j.size));
-  }catch(err){if(seq===aiSeq)box.textContent='Photo check failed: '+(err.name==='AbortError'?'it took too long':err.message)+'. Pick a size.'}
-  finally{clearTimeout(to);if(seq===aiSeq)$('prevWrap').classList.remove('scan')}
+  }catch(err){
+    if(seq!==aiSeq)return;
+    clearInterval(iv);
+    const why=err.name==='AbortError'?'no answer after 35s':err.message;
+    box.innerHTML=`Photo check failed: ${esc(why)}. Your photo is kept, so pick a size or try again.<button class="btn" id="aiRetry">Try again</button>`+(ui.debug&&err.detail?`<span class="dbg">${esc(err.detail)}</span>`:'');
+  }
+  finally{clearTimeout(to);clearInterval(iv);if(seq===aiSeq)$('prevWrap').classList.remove('scan')}
 }
+//one worker call, throws a readable error
+async function aiCall(blob,signal){
+  let r;
+  try{r=await fetch(ai.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':ai.code},body:JSON.stringify({image:await b64(blob)}),signal})}
+  catch(e){if(e.name==='AbortError')throw e;throw new Error("can't reach the Worker, check the link or your internet")}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error||'Worker error '+r.status);e.detail=(j.detail||'')+(j.ms?' after '+(j.ms/1000).toFixed(1)+'s':'');throw e}
+  return j;
+}
+//debug: send a drawn test meal and report each step
+$('aiTest').addEventListener('click',async()=>{
+  const o=$('aiTestOut'),lines=[],say=t=>{lines.push(t);o.textContent=lines.join('\n')};
+  if(!ai){o.textContent='Turn Photo AI on first.';return}
+  say('1. Internet: '+(navigator.onLine?'online':'offline'));if(!navigator.onLine)return;
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,256,256);g.fillStyle='#f2c14e';g.beginPath();g.ellipse(128,150,90,45,0,0,7);g.fill();
+  g.fillStyle='#d62718';g.beginPath();g.arc(100,125,22,0,7);g.fill();g.fillStyle='#3f8f3a';g.beginPath();g.arc(155,128,18,0,7);g.fill();
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));
+  say('2. Sending a test picture to your Worker…');
+  const t0=performance.now(),ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),35000);
+  try{
+    const j=await aiCall(blob,ctl.signal),tot=(performance.now()-t0)/1000,gem=(j.ms||0)/1000;
+    say('3. Worker reached, app code accepted.');
+    say('4. Gemini answered in '+gem.toFixed(1)+'s using '+(j.model||'?')+': "'+j.food+'", '+j.kcal+' kcal.');
+    say('5. Total '+tot.toFixed(1)+'s; network and Worker took '+(tot-gem).toFixed(1)+'s. '+(gem>15?'Gemini is slow: set MODEL to a Flash-Lite model in Cloudflare.':'Looks healthy.'));
+  }catch(err){say('3. Failed: '+(err.name==='AbortError'?'no answer after 35s':err.message)+(err.detail?' ('+err.detail+')':''))}
+  finally{clearTimeout(to)}
+});
+$('dbgBtn').addEventListener('click',()=>{ui.debug=!ui.debug;saveUi();render()});
 
 //receipt actions
 $('lines').addEventListener('click',e=>{
