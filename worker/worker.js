@@ -3,11 +3,16 @@
 //optional text variables: MODEL (default gemini-flash-latest), THINKING (default low)
 
 const ORIGIN = 'https://yfgit-sudo.github.io';
+const VERSION = 'v10';
 
 const PROMPT = `You estimate meals for a personal fat-loss log.
-Identify the food in the photo and estimate the total calories of everything visible, including cooking oil, sauces and drinks.
-Photo-based estimates are usually too low, so do not underestimate.
+Look at the whole photo first. Name the complete meal as a person would order it (for example "nasi lemak with fried chicken" or "chicken rice with soup"), not a single item you notice.
+Use local dish names when the food looks Asian or regional. Keep the name under 8 words.
+Mixed rice plates (Chinese mixed rice, economy rice, cai fan, nasi campur, buffet or bento with several dishes) change every time: name them "Mixed rice: " followed by the 2 or 3 biggest dishes you can see, for example "Mixed rice: egg, cabbage, sweet sour pork".
+For mixed plates, estimate each dish and the rice separately, then add them up. These dishes are usually cooked with a lot of oil or sauce, so count it.
+Estimate the total calories of everything that will be eaten, including cooking oil, sauces, sides and drinks. Photo-based estimates are usually too low, so do not underestimate.
 Pick the closest size: Small (~300 kcal), Medium (~600), Big (~900), Junk (fast food, fried or takeout), Sugary drink.
+Set sure to low if the photo is blurry, dark, partly hidden or you are guessing; medium if you know the dish but not the portion; high only if both are clear.
 If the photo is not food, set food to "not food" and kcal to 0.`;
 
 const SCHEMA = {
@@ -39,16 +44,34 @@ export default {
     if (!env.APP_CODE || req.headers.get('X-App-Code') !== env.APP_CODE) return out({ error: 'wrong app code' }, 401);
     if (!env.GEMINI_API_KEY) return out({ error: 'GEMINI_API_KEY secret is missing in cloudflare' }, 500);
 
-    //read the photo (base64 jpeg)
     let body;
     try { body = await req.json(); } catch { return out({ error: 'bad request' }, 400); }
+    const model = env.MODEL || 'gemini-flash-latest';
+    const where = { colo: req.cf && req.cf.colo, country: req.cf && req.cf.country };
+
+    //ping: can the worker reach google and is the key valid, no photo
+    if (body.ping) {
+      const t0 = Date.now();
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}`, { headers: { 'x-goog-api-key': env.GEMINI_API_KEY }, signal: AbortSignal.timeout(10000) });
+        let why = '';
+        if (!r.ok) { try { why = (await r.json()).error.message; } catch {} }
+        console.log('ping', r.status, Date.now() - t0, 'ms', JSON.stringify(where));
+        return out({ pong: true, version: VERSION, model, gemini: r.status, detail: String(why).slice(0, 200), ms: Date.now() - t0, ...where });
+      } catch (e) {
+        console.log('ping failed', e.name, Date.now() - t0, 'ms');
+        return out({ pong: true, version: VERSION, model, gemini: 0, detail: e.name === 'TimeoutError' ? 'google did not answer in 10s' : String(e.message), ms: Date.now() - t0, ...where });
+      }
+    }
+
+    //read the photo (base64 jpeg)
     const img = String(body.image || '');
     if (!img || img.length > 1500000) return out({ error: 'photo missing or too big' }, 400);
 
-    //ask gemini for structured json, low thinking for speed
-    const model = env.MODEL || 'gemini-flash-latest';
+    //ask gemini for structured json, low thinking for speed, give up after 28s
     const ask = think => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
+      signal: AbortSignal.timeout(28000),
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
       body: JSON.stringify({
         contents: [{ parts: [{ text: PROMPT }, { inlineData: { mimeType: 'image/jpeg', data: img } }] }],
@@ -60,16 +83,23 @@ export default {
       })
     });
     const t0 = Date.now();
-    let r = await ask(true);
-    //model may not accept the thinking setting, retry once without it
-    if (r.status === 400) r = await ask(false);
+    let r;
+    try {
+      r = await ask(true);
+      console.log('gemini', r.status, Date.now() - t0, 'ms', img.length, 'chars');
+      //model may not accept the thinking setting, retry once without it
+      if (r.status === 400) { r = await ask(false); console.log('retry without thinking', r.status, Date.now() - t0, 'ms'); }
+    } catch (e) {
+      console.log('gemini failed', e.name, Date.now() - t0, 'ms');
+      return out({ error: e.name === 'TimeoutError' ? 'gemini took longer than 28s' : 'could not reach gemini', detail: String(e.message).slice(0, 200), ms: Date.now() - t0, model, version: VERSION, ...where }, 504);
+    }
     const ms = Date.now() - t0;
 
     if (!r.ok) {
       let why = '';
       try { why = (await r.json()).error.message; } catch {}
       const msg = r.status === 429 ? 'daily free limit reached' : 'gemini error ' + r.status;
-      return out({ error: msg, detail: String(why).slice(0, 200), ms, model }, r.status === 429 ? 429 : 502);
+      return out({ error: msg, detail: String(why).slice(0, 200), ms, model, version: VERSION, ...where }, r.status === 429 ? 429 : 502);
     }
 
     //clean up the answer before sending it back
@@ -81,7 +111,8 @@ export default {
       size: a.size,
       sure: a.sure,
       ms,
-      model
+      model,
+      version: VERSION
     });
   }
 };

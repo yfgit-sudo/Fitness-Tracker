@@ -176,6 +176,7 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
     <p class="foot" id="rFoot"></p>
     <div class="stamp" id="fullStamp" hidden>Full ticket<small>2+ meals logged</small></div>
   </div>
+  <p class="note" style="margin:10px 2px 0">Tap a meal on the receipt to fix its name or calories.</p>
   <div class="streak">
     <div><span class="disp" id="sNum">0</span><span class="lbl" id="sLbl">day streak</span></div>
     <div class="passes" id="passes"></div>
@@ -301,6 +302,9 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .aibox .dbg{display:block;margin-top:8px;font:12px "Courier Prime",monospace;color:#7a6a5d}
 .aibox #aiRetry{background:var(--ink)}
 .sizes button.pick{border-color:var(--ketchup);background:#fff3f1}
+.elab{display:block;font-size:14px;font-weight:600;color:#7a6a5d;margin:6px 0 4px}
+.lines .ed{flex:1;display:flex;align-items:center;gap:8px;text-align:left;min-height:40px;font:inherit;color:inherit}
+.lines .ed .nm{flex:1}
 .sheet input{background:#fff;border-color:#e5dccf;color:var(--ink);font-size:24px}
 .sheet .cancel{width:100%;min-height:48px;margin-top:10px;color:#7a6a5d;font-weight:600}
 [hidden]{display:none!important}
@@ -352,6 +356,19 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
   </div>
 </div>
 
+<div class="sheet" id="editSheet" role="dialog" aria-modal="true" aria-labelledby="editTitle" hidden>
+  <h2 id="editTitle">Fix this meal</h2>
+  <label class="elab" for="eName">Name</label>
+  <input id="eName" type="text" maxlength="60" autocomplete="off">
+  <label class="elab" for="eKcal">Calories</label>
+  <div class="row"><input id="eKcal" type="number" inputmode="numeric"><button class="btn" id="eSave">Save</button></div>
+  <div class="sizes" id="eSizes" style="margin-top:10px">
+    <button data-k="300">Small <span>300</span></button><button data-k="600">Medium <span>600</span></button>
+    <button data-k="900">Big <span>900</span></button><button data-k="1200">Junk <span>1200</span></button>
+  </div>
+  <button class="cancel" data-close>Cancel</button>
+</div>
+
 <!-- toast and tabs -->
 <style>
 .toast{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + var(--safe) + 30px);z-index:15;max-width:576px;margin:0 auto;background:var(--paper);color:var(--ink);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.35)}
@@ -393,7 +410,7 @@ const gap=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=n=>Math.round(n).toLocaleString();
 
-let cfg=null,days={},picFor=null,pending=null,undo=null,toastT=0,fresh=null,bandAnim=false,shown=null,countT=0,stampNew=false;
+let cfg=null,days={},picFor=null,pending=null,pendingFile=null,undo=null,toastT=0,fresh=null,bandAnim=false,shown=null,countT=0,stampNew=false;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 //small ui prefs, kept apart from meal data
@@ -560,7 +577,7 @@ function render(){
   $('sInfo').textContent=ss.wk+' of 7 days logged this week. Longest streak: '+ss.longest+'. Total: '+ss.total+' day'+(ss.total===1?'':'s')+'. Kitchen passes save your streak on a missed day'+(ss.fr<2?'; next one in '+ss.next+' logged day'+(ss.next===1?'':'s')+'.':'. You have the max of 2.');
   //receipt
   $('rDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
-  $('lines').innerHTML=d.m.length?d.m.map((x,i)=>`<li data-t="${x.t}">${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="cam" data-pic="${i}" aria-label="Add photo to ${esc(x.s)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>`}<span class="nm">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} ${esc(x.s)}</span><span class="k">${num(x.k)}</span><button class="x" data-del="${i}" aria-label="Remove ${esc(x.s)}">×</button></li>`).join(''):'<li class="empty">Nothing ordered yet. Tap Order to log a meal.</li>';
+  $('lines').innerHTML=d.m.length?d.m.map((x,i)=>`<li data-t="${x.t}">${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="cam" data-pic="${i}" aria-label="Add photo to ${esc(x.s)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>`}<button class="ed" data-ed="${i}" aria-label="Edit ${esc(x.s)}"><span class="nm">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} ${esc(x.s)}</span><span class="k">${num(x.k)}</span></button><button class="x" data-del="${i}" aria-label="Remove ${esc(x.s)}">×</button></li>`).join(''):'<li class="empty">Nothing ordered yet. Tap Order to log a meal.</li>';
   if(idb)document.querySelectorAll('#lines img[data-id]').forEach(async im=>{const u=await picUrl(im.dataset.id);if(u)im.src=u});
   $('rEat').textContent=num(eaten);$('rTg').textContent=tg?num(tg):'–';
   $('rLeftLbl').textContent=left!==null&&left<0?'Over':'Left';$('rLeft').textContent=tg?num(Math.abs(left)):'–';
@@ -653,7 +670,7 @@ function celebrate(msg,stamp,sub){confetti();buzz([18,40,18,40,35]);sfx.win();to
 //sheets
 let lastFocus=null;
 function openSheet(id){lastFocus=document.activeElement;$('scrim').hidden=false;$(id).hidden=false;$(id).querySelector('button,input').focus()}
-function closeSheets(){$('prevWrap').classList.remove('scan');$('scrim').hidden=true;$('sizeSheet').hidden=true;$('kcalSheet').hidden=true;pending=null;if(lastFocus)lastFocus.focus()}
+function closeSheets(){$('prevWrap').classList.remove('scan');$('scrim').hidden=true;$('sizeSheet').hidden=true;$('kcalSheet').hidden=true;$('editSheet').hidden=true;pending=null;pendingFile=null;if(lastFocus)lastFocus.focus()}
 $('scrim').addEventListener('click',closeSheets);
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeSheets));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
@@ -710,7 +727,7 @@ $('pic').addEventListener('change',async e=>{
     return;
   }
   pending=blob;$('prev').src=URL.createObjectURL(blob);openSheet('sizeSheet');buzz(15);sfx.shutter();
-  const pw=$('prevWrap');pw.classList.remove('flash');void pw.offsetWidth;pw.classList.add('flash');aiAsk(blob);
+  const pw=$('prevWrap');pw.classList.remove('flash');void pw.offsetWidth;pw.classList.add('flash');pendingFile=f;aiAsk(f);
 });
 async function logPending(k,s){
   if(!pending)return;
@@ -718,7 +735,7 @@ async function logPending(k,s){
   try{await putPic(id,blob);logMeal(k,s,id,$('fabSnap'))}catch(err){toast('Photo not saved: '+err.message)}
 }
 $('sizes').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logPending(+b.dataset.k,b.dataset.s)});
-$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food);if(e.target.closest('#aiRetry')&&pending)aiAsk(pending)});
+$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food);if(e.target.closest('#aiRetry')&&pending)aiAsk(pendingFile||pending)});
 
 //photo ai: settings live in localStorage only
 const AIK='fatloss-ai';
@@ -744,9 +761,9 @@ async function aiAsk(blob){
   $('prevWrap').classList.add('scan');
   const tick=()=>{box.textContent='Checking your photo… '+Math.round((performance.now()-t0)/1000)+'s'};tick();
   const iv=setInterval(()=>{if(seq===aiSeq&&!aiRes)tick()},1000);
-  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),35000);
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),40000);
   try{
-    const j=await aiCall(await shrink(blob,512),ctl.signal);
+    const j=await aiCall(await shrink(blob,1024),ctl.signal);
     if(seq!==aiSeq||$('sizeSheet').hidden)return;
     clearInterval(iv);
     const sec=((performance.now()-t0)/1000).toFixed(1),dbg=ui.debug?`<span class="dbg">Took ${sec}s (Gemini ${((j.ms||0)/1000).toFixed(1)}s, ${esc(j.model||'?')})</span>`:'';
@@ -757,18 +774,18 @@ async function aiAsk(blob){
   }catch(err){
     if(seq!==aiSeq)return;
     clearInterval(iv);
-    const why=err.name==='AbortError'?'no answer after 35s':err.message;
+    const why=err.name==='AbortError'?'no answer after 40s':err.message;
     box.innerHTML=`Photo check failed: ${esc(why)}. Your photo is kept, so pick a size or try again.<button class="btn" id="aiRetry">Try again</button>`+(ui.debug&&err.detail?`<span class="dbg">${esc(err.detail)}</span>`:'');
   }
   finally{clearTimeout(to);clearInterval(iv);if(seq===aiSeq)$('prevWrap').classList.remove('scan')}
 }
 //one worker call, throws a readable error
-async function aiCall(blob,signal){
+async function aiCall(blob,signal,ping){
   let r;
-  try{r=await fetch(ai.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':ai.code},body:JSON.stringify({image:await b64(blob)}),signal})}
+  try{r=await fetch(ai.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':ai.code},body:JSON.stringify(ping?{ping:true}:{image:await b64(blob)}),signal})}
   catch(e){if(e.name==='AbortError')throw e;throw new Error("can't reach the Worker, check the link or your internet")}
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){const e=new Error(j.error||'Worker error '+r.status);e.detail=(j.detail||'')+(j.ms?' after '+(j.ms/1000).toFixed(1)+'s':'');throw e}
+  if(!r.ok){const e=new Error(j.error||'Worker error '+r.status);e.detail=(j.detail||'')+(j.ms?' after '+(j.ms/1000).toFixed(1)+'s':'')+(j.colo?' [Cloudflare '+j.colo+', '+j.country+']':'');throw e}
   return j;
 }
 //debug: send a drawn test meal and report each step
@@ -780,20 +797,38 @@ $('aiTest').addEventListener('click',async()=>{
   g.fillStyle='#fff';g.fillRect(0,0,256,256);g.fillStyle='#f2c14e';g.beginPath();g.ellipse(128,150,90,45,0,0,7);g.fill();
   g.fillStyle='#d62718';g.beginPath();g.arc(100,125,22,0,7);g.fill();g.fillStyle='#3f8f3a';g.beginPath();g.arc(155,128,18,0,7);g.fill();
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));
-  say('2. Sending a test picture to your Worker…');
-  const t0=performance.now(),ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),35000);
+  say('2. Pinging your Worker (no photo)…');
+  try{
+    const c2=new AbortController(),t2=setTimeout(()=>c2.abort(),15000),t0=performance.now();
+    const p=await aiCall(null,c2.signal,true);clearTimeout(t2);
+    if(!p.pong){say('   Old Worker code is still running. Paste the new worker.js in Cloudflare and deploy.');return}
+    say('   Worker '+p.version+' answered in '+((performance.now()-t0)/1000).toFixed(1)+'s from Cloudflare '+p.colo+' ('+p.country+').');
+    if(p.gemini===200)say('   Google reached in '+(p.ms/1000).toFixed(1)+'s, key OK, model '+p.model+' found.');
+    else{say('   Google problem: '+(p.gemini?'status '+p.gemini:'no connection')+'. '+p.detail);return}
+  }catch(err){say('   Failed: '+(err.name==='AbortError'?'no answer after 15s':err.message)+(err.detail?' ('+err.detail+')':''));return}
+  say('3. Sending a test picture…');
+  const t0=performance.now(),ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),40000);
   try{
     const j=await aiCall(blob,ctl.signal),tot=(performance.now()-t0)/1000,gem=(j.ms||0)/1000;
-    say('3. Worker reached, app code accepted.');
-    say('4. Gemini answered in '+gem.toFixed(1)+'s using '+(j.model||'?')+': "'+j.food+'", '+j.kcal+' kcal.');
-    say('5. Total '+tot.toFixed(1)+'s; network and Worker took '+(tot-gem).toFixed(1)+'s. '+(gem>15?'Gemini is slow: set MODEL to a Flash-Lite model in Cloudflare.':'Looks healthy.'));
-  }catch(err){say('3. Failed: '+(err.name==='AbortError'?'no answer after 35s':err.message)+(err.detail?' ('+err.detail+')':''))}
+    say('4. Gemini answered in '+gem.toFixed(1)+'s: "'+j.food+'", '+j.kcal+' kcal.');
+    say('5. Total '+tot.toFixed(1)+'s. '+(gem>15?'Gemini is slow: set MODEL to gemini-3.5-flash-lite in Cloudflare.':'Looks healthy.'));
+  }catch(err){say('4. Failed: '+(err.name==='AbortError'?'no answer after 40s':err.message)+(err.detail?' ('+err.detail+')':''))}
   finally{clearTimeout(to)}
 });
 $('dbgBtn').addEventListener('click',()=>{ui.debug=!ui.debug;saveUi();render()});
 
 //receipt actions
+let editI=-1;
+$('eSizes').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)$('eKcal').value=b.dataset.k});
+$('eSave').addEventListener('click',()=>{
+  const m=day(today()).m[editI];if(!m){closeSheets();return}
+  const k=Math.round(+$('eKcal').value),n=$('eName').value.trim().slice(0,60);
+  if(!(k>0&&k<5000)){toast('Enter calories between 1 and 4,999.');$('eKcal').focus();return}
+  m.k=k;if(n)m.s=n;closeSheets();bandAnim=true;save();buzz(14);toast('Meal updated: '+m.s+', '+num(k)+' kcal');
+});
 $('lines').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-ed]');
+  if(ed){const m=day(today()).m[+ed.dataset.ed];if(m){editI=+ed.dataset.ed;$('eName').value=m.s;$('eKcal').value=m.k;openSheet('editSheet')}return}
   const del=e.target.closest('[data-del]'),pic=e.target.closest('[data-pic]'),t=today();
   if(del){const a=day(t).m,i=+del.dataset.del,m=a[i];a.splice(i,1);save();toast(m.s+' removed',()=>{a.splice(i,0,m);save()})}
   if(pic){if(!idb){toast('Photos need storage this browser is blocking.');return}picFor=+pic.dataset.pic;$('pic').click()}
