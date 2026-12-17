@@ -1050,13 +1050,11 @@ $('rsFile').addEventListener('change',async e=>{
 
 //start
 load();render();aiShow();
-//installed version = the offline cache name from sw.js
-if('caches' in window)caches.keys().then(ks=>{
-  const v=ks.filter(k=>/^fatloss-v\d+$/.test(k)).map(k=>+k.slice(9)).sort((a,b)=>b-a)[0];
-  $('ver').textContent='App version: '+(v?'v'+v:'not installed yet, open once with internet');
-  if(v&&ui.ver&&ui.ver!==v)toast('Updated to v'+v);
-  if(v&&ui.ver!==v){ui.ver=v;saveUi()}
-}).catch(()=>{$('ver').textContent='App version: unknown'});
+//version comes from this page itself, so it always matches what you see
+const BUILD=15;
+$('ver').textContent='App version: v'+BUILD;
+if(ui.ver&&ui.ver!==BUILD)toast('Updated to v'+BUILD);
+if(ui.ver!==BUILD){ui.ver=BUILD;saveUi()}
 //long-press shortcuts on the app icon open ?quick=600 etc
 {const QN={150:'Sugary drink',300:'Small',600:'Medium',900:'Big',1200:'Junk'},qk=+new URLSearchParams(location.search).get('quick');
   if(location.search)history.replaceState(null,'',location.pathname);
