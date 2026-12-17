@@ -1,9 +1,10 @@
 //cloudflare worker: photo -> gemini -> food + kcal
 //secrets (set in cloudflare, never in code): GEMINI_API_KEY, APP_CODE
 //optional text variables: MODEL (default gemini-flash-latest), THINKING (default low)
+//optional KV binding named BACKUP for cloud backup (data arrives already encrypted by the app)
 
 const ORIGIN = 'https://yfgit-sudo.github.io';
-const VERSION = 'v10';
+const VERSION = 'v12';
 
 const PROMPT = `You estimate meals for a personal fat-loss log.
 Look at the whole photo first. Name the complete meal as a person would order it (for example "nasi lemak with fried chicken" or "chicken rice with soup"), not a single item you notice.
@@ -13,7 +14,8 @@ For mixed plates, estimate each dish and the rice separately, then add them up. 
 Estimate the total calories of everything that will be eaten, including cooking oil, sauces, sides and drinks. Photo-based estimates are usually too low, so do not underestimate.
 Pick the closest size: Small (~300 kcal), Medium (~600), Big (~900), Junk (fast food, fried or takeout), Sugary drink.
 Set sure to low if the photo is blurry, dark, partly hidden or you are guessing; medium if you know the dish but not the portion; high only if both are clear.
-If the photo is not food, set food to "not food" and kcal to 0.`;
+Also estimate grams of protein, carbs and fat for the whole meal. They must roughly add up to the calories (protein and carbs 4 kcal per gram, fat 9).
+If the photo is not food, set food to "not food" and kcal, protein, carbs and fat to 0.`;
 
 const SCHEMA = {
   type: 'OBJECT',
@@ -21,9 +23,12 @@ const SCHEMA = {
     food: { type: 'STRING' },
     kcal: { type: 'INTEGER' },
     size: { type: 'STRING', enum: ['Small', 'Medium', 'Big', 'Junk', 'Sugary drink'] },
-    sure: { type: 'STRING', enum: ['low', 'medium', 'high'] }
+    sure: { type: 'STRING', enum: ['low', 'medium', 'high'] },
+    protein: { type: 'INTEGER' },
+    carbs: { type: 'INTEGER' },
+    fat: { type: 'INTEGER' }
   },
-  required: ['food', 'kcal', 'size', 'sure']
+  required: ['food', 'kcal', 'size', 'sure', 'protein', 'carbs', 'fat']
 };
 
 export default {
@@ -48,6 +53,19 @@ export default {
     try { body = await req.json(); } catch { return out({ error: 'bad request' }, 400); }
     const model = env.MODEL || 'gemini-flash-latest';
     const where = { colo: req.cf && req.cf.colo, country: req.cf && req.cf.country };
+
+    //cloud backup: store the encrypted blob, keep a daily copy for 60 days
+    if (body.backup || body.restore) {
+      if (!env.BACKUP) return out({ error: 'no BACKUP KV binding in cloudflare' }, 500);
+      if (body.backup) {
+        const v = String(body.backup);
+        if (v.length > 5000000) return out({ error: 'backup too big' }, 400);
+        await env.BACKUP.put('latest', v);
+        await env.BACKUP.put('day-' + new Date().toISOString().slice(0, 10), v, { expirationTtl: 60 * 86400 });
+        return out({ ok: true, bytes: v.length });
+      }
+      return out({ data: await env.BACKUP.get('latest') });
+    }
 
     //ping: can the worker reach google and is the key valid, no photo
     if (body.ping) {
@@ -104,12 +122,16 @@ export default {
 
     //clean up the answer before sending it back
     let a;
+    const g = x => Math.max(0, Math.min(400, Math.round(Number(x) || 0)));
     try { a = JSON.parse((await r.json()).candidates[0].content.parts[0].text); } catch { return out({ error: 'could not read the answer', ms, model }, 502); }
     return out({
       food: String(a.food || 'meal').slice(0, 60),
       kcal: Math.max(0, Math.min(3000, Math.round(Number(a.kcal) || 0))),
       size: a.size,
       sure: a.sure,
+      protein: g(a.protein),
+      carbs: g(a.carbs),
+      fat: g(a.fat),
       ms,
       model,
       version: VERSION

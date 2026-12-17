@@ -172,6 +172,7 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
     <div class="tot"><span>Eaten</span><span id="rEat">0</span></div>
     <div class="tot"><span>Daily target</span><span id="rTg">–</span></div>
     <div class="tot big"><span id="rLeftLbl">Left</span><span id="rLeft">–</span></div>
+    <p class="foot" id="rMac" hidden style="margin-top:8px"></p>
     <hr class="dash">
     <p class="foot" id="rFoot"></p>
     <div class="stamp" id="fullStamp" hidden>Full ticket<small>2+ meals logged</small></div>
@@ -207,6 +208,12 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .wk .btn{background:var(--ink);color:#fff;margin-top:10px}
 .wk h2,.card h2{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;margin:0 0 6px}
 .wk p{margin:0}
+.sumrow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.sumrow b{font-weight:600}
+.split{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:10px 0 6px}
+.split i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
 </style>
 <section class="screen" id="s-body" aria-label="Body" hidden>
   <h1>Body</h1>
@@ -221,6 +228,10 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
     <h2>Weekly check</h2>
     <p id="wkTxt">–</p>
     <button class="btn" id="wkBtn" hidden>Apply</button>
+  </div>
+  <div class="card">
+    <h2>Last 30 days</h2>
+    <div id="sum"></div>
   </div>
   <div class="card">
     <h2>Waist</h2>
@@ -275,10 +286,14 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
   </div>
   <div class="card">
     <h2>Backup</h2>
-    <p class="note" style="margin:0 0 10px">Everything is saved on this phone only. Clearing Chrome data or uninstalling deletes it, so download a backup every few weeks.</p>
+    <p class="note" style="margin:0 0 10px">Cloud backup copies your meal data (not photos) to your own Cloudflare a few seconds after each change. It's encrypted on this phone with your app code first, so Cloudflare only stores scrambled text. Needs Photo AI set up.</p>
+    <div class="row"><button class="btn" id="cloudBtn" style="flex:1">Turn on cloud backup</button><button class="btn ghost" id="cloudRs" style="flex:1">Restore from cloud</button></div>
+    <p class="note" id="cloudState" style="margin:8px 0 14px"></p>
+    <p class="note" style="margin:0 0 10px">Or keep a file copy, with photos:</p>
     <div class="row"><button class="btn" id="bkBtn" style="flex:1">Download backup</button><button class="btn ghost" id="rsBtn" style="flex:1">Restore backup</button></div>
     <input type="file" id="rsFile" accept="application/json,.json" hidden>
   </div>
+  <p class="note" id="ver" style="text-align:center;margin-top:22px">App version: checking…</p>
 </section>
 
 <!-- bottom sheet: size after snap, or custom kcal -->
@@ -298,6 +313,8 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .sizes button span{font-weight:600;color:#7a6a5d}
 .aibox{clear:both;background:#fff;border:2px solid var(--mustard);border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:16px}
 .aibox .sure{color:#7a6a5d;font-size:14px}
+.aibox .macs{display:block;margin-top:6px;font-size:14px;font-weight:600}
+.lines .mac{display:block;font-size:12px;color:#7a6a5d}
 .aibox .btn{display:block;width:100%;margin-top:10px;background:var(--ketchup);color:#fff;font-size:17px}
 .aibox .dbg{display:block;margin-top:8px;font:12px "Courier Prime",monospace;color:#7a6a5d}
 .aibox #aiRetry{background:var(--ink)}
@@ -432,13 +449,33 @@ const urls={};//photo id -> object url
 
 //data lives in localStorage (same key as v1)
 const LS='fatloss1';
-function load(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');cfg=o.cfg||null;days=o.days||{}}catch(e){toast('Could not read saved data.')}}
-function save(){try{localStorage.setItem(LS,JSON.stringify({cfg,days}))}catch(e){toast('Phone storage is full. Nothing was saved.')}render()}
+//data is saved twice: localStorage (fast) and indexeddb (confirmed on disk)
+let savedAt=0;
+function readLs(){try{return JSON.parse(localStorage.getItem(LS)||'null')}catch(e){return null}}
+function adopt(o){cfg=o.cfg||null;days=o.days||{};savedAt=o.at||0}
+function load(){const o=readLs();if(o)adopt(o)}
+function save(){
+  savedAt=Date.now();const o={cfg,days,at:savedAt};
+  try{localStorage.setItem(LS,JSON.stringify(o))}catch(e){toast('Phone storage is full. Nothing was saved.')}
+  if(idb)putData(o).catch(()=>toast('Could not save to phone storage. Try again.'));
+  autoBackup();
+  render();
+}
+//pick the newest copy from both stores
+async function sync(){
+  const ls=readLs(),db=idb?await getData().catch(()=>null):null;
+  const best=[ls,db].filter(Boolean).sort((a,b)=>(b.at||0)-(a.at||0))[0];
+  if(best&&(best.at||0)>savedAt){adopt(best);render()}
+  if(idb&&(!db||(db.at||0)<savedAt))putData({cfg,days,at:savedAt}).catch(()=>{});
+}
 function day(d){if(!days[d])days[d]={d,m:[],steps:null,h:[false,false,false],kg:null,waist:null};return days[d]}
 
 //photos live in indexeddb (same db as v1)
 let idb=null;
-const openDb=()=>new Promise((res,rej)=>{const r=indexedDB.open('fatloss',1);r.onupgradeneeded=()=>r.result.createObjectStore('pics');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const openDb=()=>new Promise((res,rej)=>{const r=indexedDB.open('fatloss',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('pics'))d.createObjectStore('pics');if(!d.objectStoreNames.contains('data'))d.createObjectStore('data')};r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>{d.close();location.reload()};res(d)};r.onerror=()=>rej(r.error)});
+//strict = only finishes once the write is on disk
+const putData=o=>new Promise((res,rej)=>{const t=idb.transaction('data','readwrite',{durability:'strict'});t.objectStore('data').put(o,'main');t.oncomplete=res;t.onerror=()=>rej(t.error)});
+const getData=()=>new Promise((res,rej)=>{const t=idb.transaction('data','readonly'),r=t.objectStore('data').get('main');t.oncomplete=()=>res(r.result||null);t.onerror=()=>rej(t.error)});
 const tx=(mode,fn)=>new Promise((res,rej)=>{const t=idb.transaction('pics',mode),r=fn(t.objectStore('pics'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)});
 const putPic=(id,blob)=>tx('readwrite',s=>s.put(blob,id));
 const getPic=id=>tx('readonly',s=>s.get(id));
@@ -502,6 +539,28 @@ function stats(){
   return{cur,longest,total,fr,wk,next:5-n5};
 }
 const streak=()=>stats().cur;
+
+//30-day summary: top named foods and where calories come from (snapped meals)
+const SIZES=['Small','Medium','Big','Junk','Sugary drink','Custom'];
+function summary(){
+  const ms=[];for(let i=0;i<30;i++){const x=new Date();x.setDate(x.getDate()-i);const dd=days[ds(x)];if(dd)ms.push(...dd.m)}
+  if(!ms.length){$('sum').innerHTML='<p class="note" style="margin:0">Log a few meals and your top foods show up here.</p>';return}
+  const cnt={};let named=0;
+  for(const m of ms){const nm=m.s.replace(/ \(estimate\)$/,'');if(SIZES.includes(nm))continue;named++;const k=nm.toLowerCase();cnt[k]=cnt[k]||{n:nm,c:0,k:0};cnt[k].c++;cnt[k].k+=m.k}
+  const top=Object.values(cnt).sort((a,b)=>b.c-a.c||b.k-a.k).slice(0,5);
+  let h=top.length?'<p class="note" style="margin:0 0 4px">Your most eaten foods</p>'+top.map(x=>`<div class="sumrow"><b>${esc(x.n)}</b><span>${x.c}× · ~${num(x.k/x.c)} kcal</span></div>`).join(''):'<p class="note" style="margin:0">Snap meals to see your top foods by name.</p>';
+  const nm=ms.filter(m=>m.n);
+  if(nm.length){
+    const t=nm.reduce((a,m)=>({p:a.p+m.n.p*4,c:a.c+m.n.c*4,f:a.f+m.n.f*9}),{p:0,c:0,f:0}),all=t.p+t.c+t.f||1;
+    const parts=[['Carbs',t.c,'#f2a900'],['Fat',t.f,'#d62718'],['Protein',t.p,'#3f8f3a']].sort((a,b)=>b[1]-a[1]);
+    h+=`<p class="note" style="margin:14px 0 0">Where your calories come from (${nm.length} snapped meal${nm.length===1?'':'s'})</p>`+
+      `<div class="split">${parts.map(x=>`<i style="width:${x[1]/all*100}%;background:${x[2]}"></i>`).join('')}</div>`+
+      `<div class="legend">${parts.map(x=>`<span style="--c:${x[2]}">${x[0]} ${Math.round(x[1]/all*100)}%</span>`).join('')}</div>`+
+      `<p style="margin:8px 0 0;font-weight:600">Mostly ${parts[0][0].toLowerCase()}. ${parts[2][0]} is your smallest share.</p>`;
+  }
+  const taps=ms.length-named;if(taps)h+=`<p class="note" style="margin:10px 0 0">Plus ${taps} meal${taps===1?'':'s'} logged by size, counted in calories only.</p>`;
+  $('sum').innerHTML=h;
+}
 
 //usual meal around this time, from the last 14 days
 function usual(){
@@ -577,7 +636,7 @@ function render(){
   $('sInfo').textContent=ss.wk+' of 7 days logged this week. Longest streak: '+ss.longest+'. Total: '+ss.total+' day'+(ss.total===1?'':'s')+'. Kitchen passes save your streak on a missed day'+(ss.fr<2?'; next one in '+ss.next+' logged day'+(ss.next===1?'':'s')+'.':'. You have the max of 2.');
   //receipt
   $('rDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
-  $('lines').innerHTML=d.m.length?d.m.map((x,i)=>`<li data-t="${x.t}">${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="cam" data-pic="${i}" aria-label="Add photo to ${esc(x.s)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>`}<button class="ed" data-ed="${i}" aria-label="Edit ${esc(x.s)}"><span class="nm">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} ${esc(x.s)}</span><span class="k">${num(x.k)}</span></button><button class="x" data-del="${i}" aria-label="Remove ${esc(x.s)}">×</button></li>`).join(''):'<li class="empty">Nothing ordered yet. Tap Order to log a meal.</li>';
+  $('lines').innerHTML=d.m.length?d.m.map((x,i)=>`<li data-t="${x.t}">${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="cam" data-pic="${i}" aria-label="Add photo to ${esc(x.s)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>`}<button class="ed" data-ed="${i}" aria-label="Edit ${esc(x.s)}"><span class="nm">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} ${esc(x.s)}${x.n?`<small class="mac">P ${num(x.n.p)}g  C ${num(x.n.c)}g  F ${num(x.n.f)}g</small>`:''}</span><span class="k">${num(x.k)}</span></button><button class="x" data-del="${i}" aria-label="Remove ${esc(x.s)}">×</button></li>`).join(''):'<li class="empty">Nothing ordered yet. Tap Order to log a meal.</li>';
   if(idb)document.querySelectorAll('#lines img[data-id]').forEach(async im=>{const u=await picUrl(im.dataset.id);if(u)im.src=u});
   $('rEat').textContent=num(eaten);$('rTg').textContent=tg?num(tg):'–';
   $('rLeftLbl').textContent=left!==null&&left<0?'Over':'Left';$('rLeft').textContent=tg?num(Math.abs(left)):'–';
@@ -597,6 +656,11 @@ function render(){
   //me
   if(cfg&&!$('s-me').contains(document.activeElement)){$('sSex').value=cfg.sex;$('sAge').value=cfg.age;$('sH').value=cfg.h;$('sW').value=cfg.w;$('sAct').value=String(cfg.act);$('sG').value=cfg.gs}
   if(cfg)$('calcInfo').textContent='Your target is '+num(tg)+' kcal a day'+(cfg.off?' ('+(cfg.off>0?'+':'')+cfg.off+' from weekly checks)':'')+'. It never goes below '+num(floor())+'.';
+  //nutrients today from snapped meals
+  const nm=d.m.filter(x=>x.n),nt=nm.reduce((a,x)=>({p:a.p+x.n.p,c:a.c+x.n.c,f:a.f+x.n.f}),{p:0,c:0,f:0});
+  $('rMac').hidden=!nm.length;
+  if(nm.length)$('rMac').textContent='Protein '+num(nt.p)+'g, carbs '+num(nt.c)+'g, fat '+num(nt.f)+'g'+(nm.length<d.m.length?' (snapped meals only)':'');
+  summary();
   //missed yesterday banner, pause and sound states
   const y=new Date();y.setDate(y.getDate()-1);const yk=ds(y);
   $('miss').hidden=!(cfg&&!logged(yk)&&!pausedOn(yk)&&ui.dismiss!==t&&Object.keys(days).some(k=>k<yk&&logged(k)));
@@ -605,9 +669,45 @@ function render(){
   $('pauseBtn').textContent=pz?'Resume my streak':'Pause my streak';
   $('pauseInfo').textContent=pz?'Paused since '+parse(cur.from).toLocaleDateString(undefined,{day:'numeric',month:'short'})+'. Missed days don\'t count while paused.':'Going on holiday or feeling sick? Pause so missed days don\'t break your streak or use up kitchen passes.';
   if(ui.best)$('sInfo').textContent+=' Fastest log: '+ui.best.toFixed(1)+'s.';
+  $('cloudBtn').textContent=ui.cloud?'Turn off cloud backup':'Turn on cloud backup';
+  $('cloudState').textContent=!ui.cloud?'Cloud backup is off.':ui.bkErr?'Last try failed: '+ui.bkErr+'. It will retry after your next change.':ui.bkTime?'On. Last backup '+ago(ui.bkTime)+'.':'On. Waiting for the first backup.';
   $('soundBtn').textContent=ui.sound?'Sounds are on':'Sounds are off';$('dbgBtn').textContent='Timing details: '+(ui.debug?'on':'off');$('dbgBtn').setAttribute('aria-pressed',!!ui.debug);$('soundBtn').setAttribute('aria-pressed',!!ui.sound);
   chart();
 }
+
+//cloud backup: encrypted on the phone with the app code (aes-gcm), sent to the worker
+const enc=new TextEncoder(),u2b=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)},b2u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function bkKey(code){const k=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('fatloss-backup'),iterations:150000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(o){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await bkKey(ai.code),enc.encode(JSON.stringify(o)));return u2b(iv)+'.'+u2b(new Uint8Array(ct))}
+async function unseal(str){const[i,c]=str.split('.');const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b2u(i)},await bkKey(ai.code),b2u(c));return JSON.parse(new TextDecoder().decode(pt))}
+async function cloud(body){
+  let r;try{r=await fetch(ai.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':ai.code},body:JSON.stringify(body)})}catch(e){throw new Error('no internet or Worker unreachable')}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Worker error '+r.status);return j;
+}
+let bkT=0,bkBusy=false;
+//waits 5s after the last change, so a burst of taps is one upload
+function autoBackup(){if(!ai||!ui.cloud)return;clearTimeout(bkT);bkT=setTimeout(()=>cloudBackup(false),5000)}
+async function cloudBackup(manual){
+  if(!ai||bkBusy||(!manual&&(ui.bkAt||0)>=savedAt))return;
+  bkBusy=true;const at=savedAt;
+  try{await cloud({backup:await seal({cfg,days,at})});ui.bkAt=at;ui.bkTime=Date.now();ui.bkErr='';if(manual)toast('Backed up to your Cloudflare')}
+  catch(e){ui.bkErr=e.message;if(manual)toast('Cloud backup failed: '+e.message)}
+  finally{bkBusy=false;saveUi();render()}
+}
+function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'}
+$('cloudBtn').addEventListener('click',()=>{
+  if(!ai){toast('Set up Photo AI first. Cloud backup uses the same Worker.');return}
+  ui.cloud=!ui.cloud;saveUi();render();if(ui.cloud)cloudBackup(true);else toast('Cloud backup turned off');
+});
+$('cloudRs').addEventListener('click',async()=>{
+  if(!ai){toast('Set up Photo AI first.');return}
+  try{
+    const j=await cloud({restore:true});if(!j.data){toast('No cloud backup yet.');return}
+    let o;try{o=await unseal(j.data)}catch(e){toast("Can't unlock this backup. Was it made with a different app code?");return}
+    if(!confirm('Replace the data on this phone with your cloud backup from '+new Date(o.at||0).toLocaleString()+'? Photos are not included.'))return;
+    cfg=o.cfg||null;days=o.days||{};save();toast('Restored from cloud');
+  }catch(e){toast('Restore failed: '+e.message)}
+});
 
 //tabs
 function show(name){
@@ -676,9 +776,9 @@ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
 
 //log a meal, optional photo id
-function logMeal(k,s,p,from){
+function logMeal(k,s,p,from,n){
   if(!(k>0))return;
-  const t=today(),m={t:Date.now(),k,s},first=!day(t).m.length,frBefore=first?stats().fr:0;if(p)m.p=p;
+  const t=today(),m={t:Date.now(),k,s},first=!day(t).m.length,frBefore=first?stats().fr:0;if(p)m.p=p;if(n)m.n=n;
   day(t).m.push(m);fresh=m.t;bandAnim=true;if(day(t).m.length===2)stampNew=true;
   save();buzz(first?[15,45,28]:14);first?sfx.first():sfx.log();fly(from,'+'+num(k));
   let sp='';
@@ -729,13 +829,13 @@ $('pic').addEventListener('change',async e=>{
   pending=blob;$('prev').src=URL.createObjectURL(blob);openSheet('sizeSheet');buzz(15);sfx.shutter();
   const pw=$('prevWrap');pw.classList.remove('flash');void pw.offsetWidth;pw.classList.add('flash');pendingFile=f;aiAsk(f);
 });
-async function logPending(k,s){
+async function logPending(k,s,n){
   if(!pending)return;
   const blob=pending,id='p'+Date.now();closeSheets();
-  try{await putPic(id,blob);logMeal(k,s,id,$('fabSnap'))}catch(err){toast('Photo not saved: '+err.message)}
+  try{await putPic(id,blob);logMeal(k,s,id,$('fabSnap'),n)}catch(err){toast('Photo not saved: '+err.message)}
 }
 $('sizes').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logPending(+b.dataset.k,b.dataset.s)});
-$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food);if(e.target.closest('#aiRetry')&&pending)aiAsk(pendingFile||pending)});
+$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food,aiRes.protein!=null?{p:aiRes.protein,c:aiRes.carbs,f:aiRes.fat}:null);if(e.target.closest('#aiRetry')&&pending)aiAsk(pendingFile||pending)});
 
 //photo ai: settings live in localStorage only
 const AIK='fatloss-ai';
@@ -769,7 +869,7 @@ async function aiAsk(blob){
     const sec=((performance.now()-t0)/1000).toFixed(1),dbg=ui.debug?`<span class="dbg">Took ${sec}s (Gemini ${((j.ms||0)/1000).toFixed(1)}s, ${esc(j.model||'?')})</span>`:'';
     if(!(j.kcal>0)){box.innerHTML="That doesn't look like food. Pick a size if it is."+dbg;return}
     aiRes=j;
-    box.innerHTML=`<b>${esc(j.food)}</b>, about ${num(j.kcal)} kcal <span class="sure">(${esc(j.sure)} confidence)</span><button class="btn" id="aiLog">Log ${num(j.kcal)} kcal</button>${dbg}`;
+    box.innerHTML=`<b>${esc(j.food)}</b>, about ${num(j.kcal)} kcal <span class="sure">(${esc(j.sure)} confidence)</span>${j.protein!=null?`<span class="macs">Protein ${num(j.protein)} g, carbs ${num(j.carbs)} g, fat ${num(j.fat)} g</span>`:''}<button class="btn" id="aiLog">Log ${num(j.kcal)} kcal</button>${dbg}`;
     document.querySelectorAll('#sizes button').forEach(b=>b.classList.toggle('pick',b.dataset.s===j.size));
   }catch(err){
     if(seq!==aiSeq)return;
@@ -878,13 +978,23 @@ $('rsFile').addEventListener('change',async e=>{
 
 //start
 load();render();aiShow();
+//installed version = the offline cache name from sw.js
+if('caches' in window)caches.keys().then(ks=>{
+  const v=ks.filter(k=>/^fatloss-v\d+$/.test(k)).map(k=>+k.slice(9)).sort((a,b)=>b-a)[0];
+  $('ver').textContent='App version: '+(v?'v'+v:'not installed yet, open once with internet');
+  if(v&&ui.ver&&ui.ver!==v)toast('Updated to v'+v);
+  if(v&&ui.ver!==v){ui.ver=v;saveUi()}
+}).catch(()=>{$('ver').textContent='App version: unknown'});
 //long-press shortcuts on the app icon open ?quick=600 etc
 {const QN={150:'Sugary drink',300:'Small',600:'Medium',900:'Big',1200:'Junk'},qk=+new URLSearchParams(location.search).get('quick');
   if(location.search)history.replaceState(null,'',location.pathname);
   if(QN[qk]&&cfg)setTimeout(()=>(noSpeed=true)&&logMeal(qk,QN[qk],null,document.querySelector('#menu [data-k="'+qk+'"]')),450);}
 if(!cfg){$('welcome').hidden=false;$('wAge').focus()}
 new ResizeObserver(()=>chart()).observe($('chart'));
-openDb().then(d=>{idb=d;render()}).catch(()=>{});
+openDb().then(d=>{idb=d;return sync()}).then(render).catch(()=>{});
+//another open copy saved, or coming back to the app: load the newest data
+addEventListener('storage',e=>{if(e.key===LS)sync()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync();else if(ui.cloud&&(ui.bkAt||0)<savedAt){clearTimeout(bkT);cloudBackup(false)}});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 //reload once when a new version takes over
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}});navigator.serviceWorker.register('sw.js')}
