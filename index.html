@@ -178,6 +178,7 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
     <div class="stamp" id="fullStamp" hidden>Full ticket<small>2+ meals logged</small></div>
   </div>
   <p class="note" style="margin:10px 2px 0">Tap a meal on the receipt to fix its name or calories.</p>
+  <button class="btn ghost" id="histBtn" style="width:100%;margin-top:12px">See past days</button>
   <div class="streak">
     <div><span class="disp" id="sNum">0</span><span class="lbl" id="sLbl">day streak</span></div>
     <div class="passes" id="passes"></div>
@@ -239,6 +240,42 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
     <div class="row"><input id="waist" type="number" step="0.5" inputmode="decimal" aria-label="Waist in cm" placeholder="cm"><button class="btn" id="waistBtn">Save waist</button></div>
   </div>
 </section>
+
+<!-- history: past days with photos -->
+<style>
+.hback{min-height:44px;color:var(--soft);font-weight:600;padding:0 4px;margin-left:-4px}
+.hday{background:var(--board2);border-radius:16px;margin-top:10px;overflow:hidden}
+.hday summary{list-style:none;padding:12px 14px;cursor:pointer}
+.hday summary::-webkit-details-marker{display:none}
+.hday[open] summary{border-bottom:1px solid var(--line)}
+.hhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.hhead b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:22px}
+.hk{font-weight:700;white-space:nowrap}
+.hsub{color:var(--soft);font-size:14px}
+.hbar{height:6px;background:var(--board);border-radius:3px;margin:8px 0 6px;overflow:hidden}
+.hbar i{display:block;height:100%;background:var(--mustard)}
+.thumbs{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.thumbs img{width:48px;height:48px;object-fit:cover;border-radius:8px;background:var(--line)}
+.hmeals{list-style:none;margin:0;padding:4px 14px 12px;background:var(--paper);color:var(--ink);font-family:"Courier Prime","Courier New",monospace}
+.hmeals li{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px dashed #c9bbae}
+.hmeals li:first-child{border-top:0}
+.hmeals button{padding:0;flex:none;line-height:0}
+.hmeals img{width:72px;height:72px;object-fit:cover;border-radius:6px;background:#e5dccf;cursor:zoom-in}
+.hmeals .nm{flex:1}
+.hmeals small{display:block;color:#7a6a5d;font-size:12px}
+.hmeals .k{font-weight:700}
+.viewer{position:fixed;inset:0;z-index:50;background:rgba(10,6,4,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
+.viewer img{max-width:100%;max-height:75vh;border-radius:12px}
+.viewer p{color:#fff;margin:14px 0 0;text-align:center;font-weight:600}
+</style>
+<section class="screen" id="s-history" aria-label="History" hidden>
+  <button class="hback" id="histBack">← Back to today</button>
+  <h1>History</h1>
+  <p class="note" style="margin:-6px 0 6px">Tap a day to see its meals. Tap a photo to see it big. Bars compare with your current target.</p>
+  <div id="hist"></div>
+  <button class="btn ghost" id="histMore" style="width:100%;margin-top:14px" hidden>Show older days</button>
+</section>
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Meal photo" hidden><img id="vImg" alt=""><p id="vCap"></p></div>
 
 <!-- me: stats and backup -->
 <style>
@@ -661,6 +698,7 @@ function render(){
   $('rMac').hidden=!nm.length;
   if(nm.length)$('rMac').textContent='Protein '+num(nt.p)+'g, carbs '+num(nt.c)+'g, fat '+num(nt.f)+'g'+(nm.length<d.m.length?' (snapped meals only)':'');
   summary();
+  if(!$('s-history').hidden)hist();
   //missed yesterday banner, pause and sound states
   const y=new Date();y.setDate(y.getDate()-1);const yk=ds(y);
   $('miss').hidden=!(cfg&&!logged(yk)&&!pausedOn(yk)&&ui.dismiss!==t&&Object.keys(days).some(k=>k<yk&&logged(k)));
@@ -709,11 +747,45 @@ $('cloudRs').addEventListener('click',async()=>{
   }catch(e){toast('Restore failed: '+e.message)}
 });
 
+//history: one card per logged day, newest first
+let histN=30;
+function hist(){
+  const keys=Object.keys(days).filter(logged).sort().reverse(),tg=target(),t=today();
+  const list=keys.slice(0,histN);
+  $('histMore').hidden=keys.length<=histN;
+  if(!list.length){$('hist').innerHTML='<p class="note">No meals logged yet. Your days show up here once you log.</p>';return}
+  $('hist').innerHTML=list.map(k=>{
+    const d=days[k],kc=d.m.reduce((a,x)=>a+x.k,0),nm=d.m.filter(x=>x.n),nt=nm.reduce((a,x)=>({p:a.p+x.n.p,c:a.c+x.n.c,f:a.f+x.n.f}),{p:0,c:0,f:0});
+    const lbl=k===t?'Today':parse(k).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+    const over=tg&&kc>tg?' (over by '+num(kc-tg)+')':'';
+    const pics=d.m.filter(x=>x.p);
+    return `<details class="hday" data-k="${k}"><summary>
+      <div class="hhead"><b>${esc(lbl)}</b><span class="hk">${num(kc)}${tg?' / '+num(tg):''} kcal</span></div>
+      ${tg?`<div class="hbar"><i style="width:${Math.min(100,kc/tg*100)}%"></i></div>`:''}
+      <div class="hsub">${d.m.length} meal${d.m.length===1?'':'s'}${over}${nm.length?'. Protein '+num(nt.p)+'g, carbs '+num(nt.c)+'g, fat '+num(nt.f)+'g':''}</div>
+      ${pics.length?`<div class="thumbs">${pics.map(x=>`<img data-id="${esc(x.p)}" alt="">`).join('')}</div>`:''}
+    </summary><ul class="hmeals">${d.m.map(x=>`<li>${x.p?`<button data-view="${esc(x.p)}" data-cap="${esc(x.s+', '+num(x.k)+' kcal')}" aria-label="View photo of ${esc(x.s)}"><img data-id="${esc(x.p)}" alt=""></button>`:''}<span class="nm">${esc(x.s)}<small>${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}${x.n?' · P '+num(x.n.p)+'g C '+num(x.n.c)+'g F '+num(x.n.f)+'g':''}</small></span><span class="k">${num(x.k)}</span></li>`).join('')}</ul></details>`;
+  }).join('');
+  if(idb)document.querySelectorAll('#hist img[data-id]').forEach(async im=>{const u=await picUrl(im.dataset.id).catch(()=>null);if(u)im.src=u;else im.style.visibility='hidden'});
+}
+$('histBtn').addEventListener('click',()=>show('history'));
+$('histBack').addEventListener('click',()=>show('today'));
+$('histMore').addEventListener('click',()=>{histN+=30;hist()});
+//full screen photo
+$('hist').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-view]');if(!b)return;
+  const u=await picUrl(b.dataset.view).catch(()=>null);if(!u)return;
+  $('vImg').src=u;$('vCap').textContent=b.dataset.cap;$('viewer').hidden=false;
+});
+$('viewer').addEventListener('click',()=>{$('viewer').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('viewer').hidden=true});
+
 //tabs
 function show(name){
   document.querySelectorAll('.screen').forEach(s=>s.hidden=s.id!=='s-'+name);
-  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===(name==='history'?'today':name)));
   if(name==='body')chart();
+  if(name==='history'){histN=30;hist();$('s-history').scrollTop=0}
   if(name==='today'&&fresh){const li=document.querySelector('#lines li[data-t="'+fresh+'"]');fresh=null;if(li){li.classList.remove('print');void li.offsetWidth;li.classList.add('print')}
     if(stampNew){stampNew=false;const st=$('fullStamp');st.classList.remove('slam');void st.offsetWidth;st.classList.add('slam')}}
 }
