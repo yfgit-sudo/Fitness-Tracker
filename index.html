@@ -350,6 +350,9 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .sizes button span{font-weight:600;color:#7a6a5d}
 .aibox{clear:both;background:#fff;border:2px solid var(--mustard);border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:16px}
 .aibox .sure{color:#7a6a5d;font-size:14px}
+.aibox .fix{display:flex;gap:8px;margin-top:10px}
+.aibox .fix input{flex:1;font-size:16px;min-height:46px;background:#fff;border:2px solid #e5dccf;color:var(--ink)}
+.aibox .fix .btn{margin:0;width:auto;background:var(--ink);font-size:15px;padding:0 14px}
 .aibox .macs{display:block;margin-top:6px;font-size:14px;font-weight:600}
 .lines .mac{display:block;font-size:12px;color:#7a6a5d}
 .aibox .btn{display:block;width:100%;margin-top:10px;background:var(--ketchup);color:#fff;font-size:17px}
@@ -464,7 +467,7 @@ const gap=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=n=>Math.round(n).toLocaleString();
 
-let cfg=null,days={},picFor=null,pending=null,pendingFile=null,undo=null,toastT=0,fresh=null,bandAnim=false,shown=null,countT=0,stampNew=false;
+let cfg=null,days={},picFor=null,pending=null,pendingFile=null,aiImg=null,aiImgFor=null,aiNote='',undo=null,toastT=0,fresh=null,bandAnim=false,shown=null,countT=0,stampNew=false;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 //small ui prefs, kept apart from meal data
@@ -842,7 +845,7 @@ function celebrate(msg,stamp,sub){confetti();buzz([18,40,18,40,35]);sfx.win();to
 //sheets
 let lastFocus=null;
 function openSheet(id){lastFocus=document.activeElement;$('scrim').hidden=false;$(id).hidden=false;$(id).querySelector('button,input').focus()}
-function closeSheets(){$('prevWrap').classList.remove('scan');$('scrim').hidden=true;$('sizeSheet').hidden=true;$('kcalSheet').hidden=true;$('editSheet').hidden=true;pending=null;pendingFile=null;if(lastFocus)lastFocus.focus()}
+function closeSheets(){$('prevWrap').classList.remove('scan');$('scrim').hidden=true;$('sizeSheet').hidden=true;$('kcalSheet').hidden=true;$('editSheet').hidden=true;pending=null;pendingFile=null;aiImg=null;aiImgFor=null;aiNote='';if(lastFocus)lastFocus.focus()}
 $('scrim').addEventListener('click',closeSheets);
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeSheets));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
@@ -907,7 +910,9 @@ async function logPending(k,s,n){
   try{await putPic(id,blob);logMeal(k,s,id,$('fabSnap'),n)}catch(err){toast('Photo not saved: '+err.message)}
 }
 $('sizes').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logPending(+b.dataset.k,b.dataset.s)});
-$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food,aiRes.protein!=null?{p:aiRes.protein,c:aiRes.carbs,f:aiRes.fat}:null);if(e.target.closest('#aiRetry')&&pending)aiAsk(pendingFile||pending)});
+$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food,aiRes.protein!=null?{p:aiRes.protein,c:aiRes.carbs,f:aiRes.fat}:null);if(e.target.closest('#aiRetry')&&pending)aiAsk(pendingFile||pending);
+  if(e.target.closest('#aiFix')&&pending){const v=$('aiNoteIn').value.trim();if(!v){$('aiNoteIn').focus();return}aiNote=v;aiAsk(pendingFile||pending)}});
+$('aiBox').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='aiNoteIn'){e.preventDefault();$('aiFix').click()}});
 
 //photo ai: settings live in localStorage only
 const AIK='fatloss-ai';
@@ -931,17 +936,23 @@ async function aiAsk(blob){
   box.hidden=false;
   if(!navigator.onLine){box.textContent="You're offline, so no photo check. Your photo is kept, pick a size.";return}
   $('prevWrap').classList.add('scan');
-  const tick=()=>{box.textContent='Checking your photo… '+Math.round((performance.now()-t0)/1000)+'s'};tick();
+  const tick=()=>{box.textContent=(aiNote?'Updating with your notes… ':'Checking your photo… ')+Math.round((performance.now()-t0)/1000)+'s'};tick();
   const iv=setInterval(()=>{if(seq===aiSeq&&!aiRes)tick()},1000);
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),40000);
+  //correction box, kept after every answer so you can fix it with words
+  const fix=()=>`<div class="fix"><input id="aiNoteIn" type="text" maxlength="300" placeholder="Wrong? Say what's in it, e.g. yee mee, 3 seafood tofu, 2 eggs" value="${esc(aiNote)}" aria-label="Tell the AI what is in the meal"><button class="btn" id="aiFix">Update</button></div>`;
   try{
-    const j=await aiCall(await shrink(blob,1024),ctl.signal);
+    //prepare the photo once, reuse it for updates
+    if(aiImgFor!==blob){aiImg=await b64(await shrink(blob,768));aiImgFor=blob}
+    const tPrep=(performance.now()-t0)/1000;
+    const j=await aiCall(aiImg,ctl.signal,false,aiNote);
     if(seq!==aiSeq||$('sizeSheet').hidden)return;
     clearInterval(iv);
-    const sec=((performance.now()-t0)/1000).toFixed(1),dbg=ui.debug?`<span class="dbg">Took ${sec}s (Gemini ${((j.ms||0)/1000).toFixed(1)}s, ${esc(j.model||'?')})</span>`:'';
-    if(!(j.kcal>0)){box.innerHTML="That doesn't look like food. Pick a size if it is."+dbg;return}
+    const tot=(performance.now()-t0)/1000,gem=(j.ms||0)/1000;
+    const dbg=ui.debug?`<span class="dbg">Took ${tot.toFixed(1)}s: photo prep ${tPrep.toFixed(1)}s, upload and Worker ${Math.max(0,tot-tPrep-gem).toFixed(1)}s, Gemini ${gem.toFixed(1)}s (${esc(j.model||'?')}, ${Math.round(aiImg.length*3/4/1024)} KB)</span>`:'';
+    if(!(j.kcal>0)){box.innerHTML="That doesn't look like food. Pick a size if it is, or say what it is."+fix()+dbg;return}
     aiRes=j;
-    box.innerHTML=`<b>${esc(j.food)}</b>, about ${num(j.kcal)} kcal <span class="sure">(${esc(j.sure)} confidence)</span>${j.protein!=null?`<span class="macs">Protein ${num(j.protein)} g, carbs ${num(j.carbs)} g, fat ${num(j.fat)} g</span>`:''}<button class="btn" id="aiLog">Log ${num(j.kcal)} kcal</button>${dbg}`;
+    box.innerHTML=`<b>${esc(j.food)}</b>, about ${num(j.kcal)} kcal <span class="sure">(${esc(j.sure)} confidence)</span>${j.protein!=null?`<span class="macs">Protein ${num(j.protein)} g, carbs ${num(j.carbs)} g, fat ${num(j.fat)} g</span>`:''}<button class="btn" id="aiLog">Log ${num(j.kcal)} kcal</button>${fix()}${dbg}`;
     document.querySelectorAll('#sizes button').forEach(b=>b.classList.toggle('pick',b.dataset.s===j.size));
   }catch(err){
     if(seq!==aiSeq)return;
@@ -952,9 +963,9 @@ async function aiAsk(blob){
   finally{clearTimeout(to);clearInterval(iv);if(seq===aiSeq)$('prevWrap').classList.remove('scan')}
 }
 //one worker call, throws a readable error
-async function aiCall(blob,signal,ping){
+async function aiCall(img,signal,ping,note){
   let r;
-  try{r=await fetch(ai.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':ai.code},body:JSON.stringify(ping?{ping:true}:{image:await b64(blob)}),signal})}
+  try{r=await fetch(ai.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':ai.code},body:JSON.stringify(ping?{ping:true}:note?{image:img,note}:{image:img}),signal})}
   catch(e){if(e.name==='AbortError')throw e;throw new Error("can't reach the Worker, check the link or your internet")}
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const e=new Error(j.error||'Worker error '+r.status);e.detail=(j.detail||'')+(j.ms?' after '+(j.ms/1000).toFixed(1)+'s':'')+(j.colo?' [Cloudflare '+j.colo+', '+j.country+']':'');throw e}
@@ -981,7 +992,7 @@ $('aiTest').addEventListener('click',async()=>{
   say('3. Sending a test picture…');
   const t0=performance.now(),ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),40000);
   try{
-    const j=await aiCall(blob,ctl.signal),tot=(performance.now()-t0)/1000,gem=(j.ms||0)/1000;
+    const j=await aiCall(await b64(blob),ctl.signal),tot=(performance.now()-t0)/1000,gem=(j.ms||0)/1000;
     say('4. Gemini answered in '+gem.toFixed(1)+'s: "'+j.food+'", '+j.kcal+' kcal.');
     say('5. Total '+tot.toFixed(1)+'s. '+(gem>15?'Gemini is slow: set MODEL to gemini-3.5-flash-lite in Cloudflare.':'Looks healthy.'));
   }catch(err){say('4. Failed: '+(err.name==='AbortError'?'no answer after 40s':err.message)+(err.detail?' ('+err.detail+')':''))}
@@ -1051,7 +1062,7 @@ $('rsFile').addEventListener('change',async e=>{
 //start
 load();render();aiShow();
 //version comes from this page itself, so it always matches what you see
-const BUILD=15;
+const BUILD=16;
 $('ver').textContent='App version: v'+BUILD;
 if(ui.ver&&ui.ver!==BUILD)toast('Updated to v'+BUILD);
 if(ui.ver!==BUILD){ui.ver=BUILD;saveUi()}

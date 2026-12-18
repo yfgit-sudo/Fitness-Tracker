@@ -4,7 +4,7 @@
 //optional KV binding named BACKUP for cloud backup (data arrives already encrypted by the app)
 
 const ORIGIN = 'https://yfgit-sudo.github.io';
-const VERSION = 'v12';
+const VERSION = 'v13';
 
 const PROMPT = `You estimate meals for a personal fat-loss log.
 Look at the whole photo first. Name the complete meal as a person would order it (for example "nasi lemak with fried chicken" or "chicken rice with soup"), not a single item you notice.
@@ -85,6 +85,9 @@ export default {
     //read the photo (base64 jpeg)
     const img = String(body.image || '');
     if (!img || img.length > 1500000) return out({ error: 'photo missing or too big' }, 400);
+    //optional correction typed by the person, e.g. "yee mee, 3 seafood tofu, 2 eggs"
+    const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const prompt = note ? PROMPT + `\n\nThe person who ate this meal says: "${note.replace(/"/g, "'")}". Trust their description for what is in the meal and how much (names, counts, extra or missing items, drinks). Use the photo only to judge sizes they did not mention. Make the name match their description.` : PROMPT;
 
     //ask gemini for structured json, low thinking for speed, give up after 28s
     const ask = think => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -92,7 +95,7 @@ export default {
       signal: AbortSignal.timeout(28000),
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: PROMPT }, { inlineData: { mimeType: 'image/jpeg', data: img } }] }],
+        contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: img } }] }],
         generationConfig: {
           responseMimeType: 'application/json',
           responseSchema: SCHEMA,
