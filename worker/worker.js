@@ -4,7 +4,7 @@
 //optional KV binding named BACKUP for cloud backup (data arrives already encrypted by the app)
 
 const ORIGIN = 'https://yfgit-sudo.github.io';
-const VERSION = 'v13';
+const VERSION = 'v14';
 
 const PROMPT = `You estimate meals for a personal fat-loss log.
 Look at the whole photo first. Name the complete meal as a person would order it (for example "nasi lemak with fried chicken" or "chicken rice with soup"), not a single item you notice.
@@ -15,7 +15,8 @@ Estimate the total calories of everything that will be eaten, including cooking 
 Pick the closest size: Small (~300 kcal), Medium (~600), Big (~900), Junk (fast food, fried or takeout), Sugary drink.
 Set sure to low if the photo is blurry, dark, partly hidden or you are guessing; medium if you know the dish but not the portion; high only if both are clear.
 Also estimate grams of protein, carbs and fat for the whole meal. They must roughly add up to the calories (protein and carbs 4 kcal per gram, fat 9).
-If the photo is not food, set food to "not food" and kcal, protein, carbs and fat to 0.`;
+Estimate sodium in mg for the whole meal, counting soup, sauces, soy sauce, stock and processed items like fish balls or seafood tofu. Hawker and noodle soup dishes are often 1,500 to 3,000 mg.
+If the photo is not food, set food to "not food" and kcal, protein, carbs, fat and sodium to 0.`;
 
 const SCHEMA = {
   type: 'OBJECT',
@@ -26,9 +27,26 @@ const SCHEMA = {
     sure: { type: 'STRING', enum: ['low', 'medium', 'high'] },
     protein: { type: 'INTEGER' },
     carbs: { type: 'INTEGER' },
-    fat: { type: 'INTEGER' }
+    fat: { type: 'INTEGER' },
+    sodium: { type: 'INTEGER' }
   },
-  required: ['food', 'kcal', 'size', 'sure', 'protein', 'carbs', 'fat']
+  required: ['food', 'kcal', 'size', 'sure', 'protein', 'carbs', 'fat', 'sodium']
+};
+
+//label mode: read a packaged product, exact numbers when the nutrition label is visible
+const LABEL_PROMPT = `This is a photo of a packaged food or drink, the front of the pack or its nutrition label.
+Read the brand, the product name, the variant or flavour, and the pack size from the packaging.
+If a nutrition information table is visible, copy the values for ONE SERVING exactly: energy in kcal, protein g, carbohydrate g, fat g and sodium mg. If it only lists salt, sodium mg = salt g x 400. If it only lists per 100 g, use the serving size printed on the pack, or 100 g if there is none.
+Put the serving description in serving, for example "1 sachet (20 g)" or "1 cake (75 g)".
+If no nutrition table is visible, estimate typical values per serving for this exact product and set from_label to false.`;
+const LABEL_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    name: { type: 'STRING' }, brand: { type: 'STRING' }, variant: { type: 'STRING' }, pack: { type: 'STRING' }, serving: { type: 'STRING' },
+    kcal: { type: 'INTEGER' }, protein: { type: 'NUMBER' }, carbs: { type: 'NUMBER' }, fat: { type: 'NUMBER' }, sodium: { type: 'INTEGER' },
+    from_label: { type: 'BOOLEAN' }
+  },
+  required: ['name', 'brand', 'variant', 'pack', 'serving', 'kcal', 'protein', 'carbs', 'fat', 'sodium', 'from_label']
 };
 
 export default {
@@ -87,7 +105,7 @@ export default {
     if (!img || img.length > 1500000) return out({ error: 'photo missing or too big' }, 400);
     //optional correction typed by the person, e.g. "yee mee, 3 seafood tofu, 2 eggs"
     const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-    const prompt = note ? PROMPT + `\n\nThe person who ate this meal says: "${note.replace(/"/g, "'")}". Trust their description for what is in the meal and how much (names, counts, extra or missing items, drinks). Use the photo only to judge sizes they did not mention. Make the name match their description.` : PROMPT;
+    const prompt = body.label ? LABEL_PROMPT : note ? PROMPT + `\n\nThe person who ate this meal says: "${note.replace(/"/g, "'")}". Trust their description for what is in the meal and how much (names, counts, extra or missing items, drinks). Use the photo only to judge sizes they did not mention. Make the name match their description.` : PROMPT;
 
     //ask gemini for structured json, low thinking for speed, give up after 28s
     const ask = think => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -98,7 +116,7 @@ export default {
         contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: img } }] }],
         generationConfig: {
           responseMimeType: 'application/json',
-          responseSchema: SCHEMA,
+          responseSchema: body.label ? LABEL_SCHEMA : SCHEMA,
           ...(think ? { thinkingConfig: { thinkingLevel: env.THINKING || 'low' } } : {})
         }
       })
@@ -127,6 +145,14 @@ export default {
     let a;
     const g = x => Math.max(0, Math.min(400, Math.round(Number(x) || 0)));
     try { a = JSON.parse((await r.json()).candidates[0].content.parts[0].text); } catch { return out({ error: 'could not read the answer', ms, model }, 502); }
+    const mg = x => Math.max(0, Math.min(20000, Math.round(Number(x) || 0)));
+    const t = (x, n) => String(x || '').slice(0, n);
+    if (body.label) return out({
+      name: t(a.name, 60), brand: t(a.brand, 40), variant: t(a.variant, 40), pack: t(a.pack, 30), serving: t(a.serving, 40),
+      kcal: Math.max(0, Math.min(3000, Math.round(Number(a.kcal) || 0))),
+      protein: g(a.protein), carbs: g(a.carbs), fat: g(a.fat), sodium: mg(a.sodium), from_label: !!a.from_label,
+      ms, model, version: VERSION
+    });
     return out({
       food: String(a.food || 'meal').slice(0, 60),
       kcal: Math.max(0, Math.min(3000, Math.round(Number(a.kcal) || 0))),
@@ -135,6 +161,7 @@ export default {
       protein: g(a.protein),
       carbs: g(a.carbs),
       fat: g(a.fat),
+      sodium: mg(a.sodium),
       ms,
       model,
       version: VERSION

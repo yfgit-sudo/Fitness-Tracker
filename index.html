@@ -115,6 +115,7 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
       <span class="tag">?</span><b>Custom</b><span>Type the kcal</span>
     </button>
   </div>
+  <button class="usual" id="prodsBtn" style="margin-top:14px"><span><small>Rice, noodles, drinks you buy</small><b>My products</b></span><span class="tag2">Pick</span></button>
 </section>
 
 <!-- today: the receipt -->
@@ -300,6 +301,14 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
     <button class="btn" id="sBtn" style="margin-top:12px;width:100%">Save stats</button>
   </div>
   <div class="card">
+    <h2>My products</h2>
+    <p class="note" style="margin:0 0 6px">Things you buy often. They show up when you snap a meal, so you can build your plate exactly. Snap a pack's nutrition label for exact numbers.</p>
+    <div id="prodList"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="prodLabel" style="flex:1">Add from label photo</button><button class="btn ghost" id="prodNew" style="flex:1">Add by hand</button></div>
+    <input type="file" id="labelPic" accept="image/*" capture="environment" hidden>
+    <input type="file" id="prodPicIn" accept="image/*" capture="environment" hidden>
+  </div>
+  <div class="card">
     <h2>Streak pause</h2>
     <p class="note" id="pauseInfo" style="margin:0">Going on holiday or feeling sick? Pause so missed days don't break your streak or use up kitchen passes.</p>
     <button class="btn" id="pauseBtn" style="width:100%;margin-top:12px">Pause my streak</button>
@@ -362,6 +371,33 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
 .elab{display:block;font-size:14px;font-weight:600;color:#7a6a5d;margin:6px 0 4px}
 .lines .ed{flex:1;display:flex;align-items:center;gap:8px;text-align:left;min-height:40px;font:inherit;color:inherit}
 .lines .ed .nm{flex:1}
+.plab{margin:0 0 6px;font-size:14px;font-weight:700;color:#7a6a5d}
+.plate{clear:both;margin-top:4px}
+.prods{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px}
+.pchip{flex:none;width:84px;background:#fff;border:2px solid #e5dccf;border-radius:12px;padding:6px 4px;text-align:center;font-size:12px;font-weight:600;line-height:1.2;color:var(--ink)}
+.pchip.on{border-color:var(--ketchup);background:#fff3f1}
+.pchip small{display:block;color:#7a6a5d;font-weight:500}
+.pthumb{display:grid;place-items:center;width:46px;height:46px;border-radius:10px;background:var(--mustard);color:var(--ink);flex:none;overflow:hidden;margin:0 auto 4px}
+.pthumb img{width:100%;height:100%;object-fit:cover}
+.pthumb svg{width:28px;height:28px}
+.prow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed #d8ccbe;color:var(--ink)}
+.prow .pn{flex:1;font-weight:600}
+.prow .pn small{display:block;font-weight:400;color:#7a6a5d;font-size:12px}
+.prow button{width:40px;height:40px;border-radius:10px;background:#fff;border:2px solid #e5dccf;font-size:20px;font-weight:700;color:var(--ink)}
+.prow b{min-width:28px;text-align:center}
+#plateLog{width:100%;margin-top:8px;background:var(--ketchup);color:#fff}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.pgrid label{font-size:13px;font-weight:600;color:#7a6a5d;display:grid;gap:2px}
+.pgrid input{font-size:16px!important;padding:0 8px}
+.plist{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.plist .pthumb{margin:0;width:42px;height:42px}
+.plist .pi{flex:1}
+.plist .pi small{display:block;color:var(--soft);font-size:13px}
+.plist .src{font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;background:var(--board);color:var(--soft);margin-left:6px}
+.plist .src.lbl{background:var(--lettuce);color:#fff}
+.plist button{min-height:40px;padding:0 12px;border-radius:10px;background:var(--board);font-weight:600}
+.salty{font-style:normal;font-size:11px;font-weight:700;background:var(--mustard);color:var(--ink);border-radius:99px;padding:0 6px;margin-left:6px}
+.aibox .save{display:block;width:100%;margin-top:8px;min-height:40px;border-radius:10px;border:2px solid #e5dccf;background:#fff;font-weight:600;color:var(--ink)}
 .sheet input{background:#fff;border-color:#e5dccf;color:var(--ink);font-size:24px}
 .sheet .cancel{width:100%;min-height:48px;margin-top:10px;color:#7a6a5d;font-weight:600}
 [hidden]{display:none!important}
@@ -371,6 +407,13 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
   <div class="prevwrap" id="prevWrap"><img id="prev" alt="Your meal photo"></div>
   <h2 id="sizeTitle">How big was it?</h2>
   <div class="aibox" id="aiBox" role="status" hidden></div>
+  <div class="plate">
+    <p class="plab">Build it from your products</p>
+    <div class="prods" id="prodPick"></div>
+    <div id="plateList"></div>
+    <button class="btn" id="plateLog" hidden>Log plate</button>
+  </div>
+  <p class="plab" style="margin-top:12px">Or pick a size</p>
   <div class="sizes" id="sizes">
     <button data-k="300" data-s="Small">Small <span>300</span></button>
     <button data-k="600" data-s="Medium">Medium <span>600</span></button>
@@ -426,6 +469,24 @@ select{min-height:48px;border:2px solid var(--line);border-radius:10px;backgroun
   <button class="cancel" data-close>Cancel</button>
 </div>
 
+<div class="sheet" id="prodSheet" role="dialog" aria-modal="true" aria-labelledby="prodTitle" hidden style="max-height:92vh;overflow-y:auto">
+  <h2 id="prodTitle">Product</h2>
+  <p class="note" id="prodSrc" style="color:#7a6a5d;margin:-6px 0 8px"></p>
+  <div class="row" style="margin-bottom:8px"><span class="pthumb" id="pThumb"></span><button class="btn ghost" id="pPicBtn" style="flex:1;background:#fff;color:var(--ink);border-color:#e5dccf">Snap pack photo</button><button class="btn ghost" id="pReadBtn" style="flex:1;background:#fff;color:var(--ink);border-color:#e5dccf">Read label</button></div>
+  <label class="elab" for="pName">Name</label><input id="pName" type="text" maxlength="60">
+  <label class="elab" for="pVar">Variant and pack size</label><input id="pVar" type="text" maxlength="60" placeholder="e.g. Original, 12 sachets">
+  <label class="elab" for="pUnit">One serving is</label><input id="pUnit" type="text" maxlength="40" placeholder="e.g. 1 sachet (20 g)">
+  <div class="pgrid">
+    <label>kcal<input id="pK" type="number" inputmode="decimal"></label>
+    <label>Protein g<input id="pP" type="number" inputmode="decimal"></label>
+    <label>Carbs g<input id="pC" type="number" inputmode="decimal"></label>
+    <label>Fat g<input id="pF" type="number" inputmode="decimal"></label>
+    <label>Sodium mg<input id="pNa" type="number" inputmode="decimal"></label>
+  </div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="pSave" style="flex:1">Save product</button><button class="btn ghost" id="pDel" style="background:#fff;color:#7a6a5d;border-color:#e5dccf">Delete</button></div>
+  <button class="cancel" data-close>Cancel</button>
+</div>
+
 <!-- toast and tabs -->
 <style>
 .toast{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + var(--safe) + 30px);z-index:15;max-width:576px;margin:0 auto;background:var(--paper);color:var(--ink);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.35)}
@@ -467,7 +528,7 @@ const gap=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=n=>Math.round(n).toLocaleString();
 
-let cfg=null,days={},picFor=null,pending=null,pendingFile=null,aiImg=null,aiImgFor=null,aiNote='',undo=null,toastT=0,fresh=null,bandAnim=false,shown=null,countT=0,stampNew=false;
+let cfg=null,days={},prods=null,plate={},editProd=null,picFor=null,pending=null,pendingFile=null,aiImg=null,aiImgFor=null,aiNote='',undo=null,toastT=0,fresh=null,bandAnim=false,shown=null,countT=0,stampNew=false;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 //small ui prefs, kept apart from meal data
@@ -492,10 +553,10 @@ const LS='fatloss1';
 //data is saved twice: localStorage (fast) and indexeddb (confirmed on disk)
 let savedAt=0;
 function readLs(){try{return JSON.parse(localStorage.getItem(LS)||'null')}catch(e){return null}}
-function adopt(o){cfg=o.cfg||null;days=o.days||{};savedAt=o.at||0}
+function adopt(o){cfg=o.cfg||null;days=o.days||{};prods=o.prods||null;savedAt=o.at||0}
 function load(){const o=readLs();if(o)adopt(o)}
 function save(){
-  savedAt=Date.now();const o={cfg,days,at:savedAt};
+  savedAt=Date.now();const o={cfg,days,prods,at:savedAt};
   try{localStorage.setItem(LS,JSON.stringify(o))}catch(e){toast('Phone storage is full. Nothing was saved.')}
   if(idb)putData(o).catch(()=>toast('Could not save to phone storage. Try again.'));
   autoBackup();
@@ -506,7 +567,7 @@ async function sync(){
   const ls=readLs(),db=idb?await getData().catch(()=>null):null;
   const best=[ls,db].filter(Boolean).sort((a,b)=>(b.at||0)-(a.at||0))[0];
   if(best&&(best.at||0)>savedAt){adopt(best);render()}
-  if(idb&&(!db||(db.at||0)<savedAt))putData({cfg,days,at:savedAt}).catch(()=>{});
+  if(idb&&(!db||(db.at||0)<savedAt))putData({cfg,days,prods,at:savedAt}).catch(()=>{});
 }
 function day(d){if(!days[d])days[d]={d,m:[],steps:null,h:[false,false,false],kg:null,waist:null};return days[d]}
 
@@ -598,6 +659,10 @@ function summary(){
       `<div class="legend">${parts.map(x=>`<span style="--c:${x[2]}">${x[0]} ${Math.round(x[1]/all*100)}%</span>`).join('')}</div>`+
       `<p style="margin:8px 0 0;font-weight:600">Mostly ${parts[0][0].toLowerCase()}. ${parts[2][0]} is your smallest share.</p>`;
   }
+  //average sodium on days that have sodium data
+  const naDays={};for(let i=0;i<30;i++){const x=new Date();x.setDate(x.getDate()-i);const dd=days[ds(x)];if(!dd)continue;const v=dd.m.filter(m=>m.n&&m.n.na!=null);if(v.length)naDays[ds(x)]=v.reduce((a,m)=>a+m.n.na,0)}
+  const nd=Object.values(naDays);
+  if(nd.length){const avg=nd.reduce((a,b)=>a+b,0)/nd.length;h+=`<p class="note" style="margin:12px 0 0">Sodium: about <b style="color:var(--ink)">${num(avg)} mg</b> a day on the ${nd.length} day${nd.length===1?'':'s'} with sodium data. The usual limit is about 2,000 mg. Salty days can show up as water weight on the scale and a puffier face.</p>`.replace('color:var(--ink)','color:#fff')}
   const taps=ms.length-named;if(taps)h+=`<p class="note" style="margin:10px 0 0">Plus ${taps} meal${taps===1?'':'s'} logged by size, counted in calories only.</p>`;
   $('sum').innerHTML=h;
 }
@@ -676,7 +741,7 @@ function render(){
   $('sInfo').textContent=ss.wk+' of 7 days logged this week. Longest streak: '+ss.longest+'. Total: '+ss.total+' day'+(ss.total===1?'':'s')+'. Kitchen passes save your streak on a missed day'+(ss.fr<2?'; next one in '+ss.next+' logged day'+(ss.next===1?'':'s')+'.':'. You have the max of 2.');
   //receipt
   $('rDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
-  $('lines').innerHTML=d.m.length?d.m.map((x,i)=>`<li data-t="${x.t}">${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="cam" data-pic="${i}" aria-label="Add photo to ${esc(x.s)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>`}<button class="ed" data-ed="${i}" aria-label="Edit ${esc(x.s)}"><span class="nm">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} ${esc(x.s)}${x.n?`<small class="mac">P ${num(x.n.p)}g  C ${num(x.n.c)}g  F ${num(x.n.f)}g</small>`:''}</span><span class="k">${num(x.k)}</span></button><button class="x" data-del="${i}" aria-label="Remove ${esc(x.s)}">×</button></li>`).join(''):'<li class="empty">Nothing ordered yet. Tap Order to log a meal.</li>';
+  $('lines').innerHTML=d.m.length?d.m.map((x,i)=>`<li data-t="${x.t}">${x.p?`<img data-id="${esc(x.p)}" alt="Meal photo">`:`<button class="cam" data-pic="${i}" aria-label="Add photo to ${esc(x.s)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7l1.5-3h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>`}<button class="ed" data-ed="${i}" aria-label="Edit ${esc(x.s)}"><span class="nm">${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} ${esc(x.s)}${x.n?`<small class="mac">P ${num(x.n.p)}g  C ${num(x.n.c)}g  F ${num(x.n.f)}g${x.n.na!=null?`  Na ${num(x.n.na)}mg`:''}${x.n.na>=1000?'<em class="salty">salty</em>':''}</small>`:''}</span><span class="k">${num(x.k)}</span></button><button class="x" data-del="${i}" aria-label="Remove ${esc(x.s)}">×</button></li>`).join(''):'<li class="empty">Nothing ordered yet. Tap Order to log a meal.</li>';
   if(idb)document.querySelectorAll('#lines img[data-id]').forEach(async im=>{const u=await picUrl(im.dataset.id);if(u)im.src=u});
   $('rEat').textContent=num(eaten);$('rTg').textContent=tg?num(tg):'–';
   $('rLeftLbl').textContent=left!==null&&left<0?'Over':'Left';$('rLeft').textContent=tg?num(Math.abs(left)):'–';
@@ -699,8 +764,10 @@ function render(){
   //nutrients today from snapped meals
   const nm=d.m.filter(x=>x.n),nt=nm.reduce((a,x)=>({p:a.p+x.n.p,c:a.c+x.n.c,f:a.f+x.n.f}),{p:0,c:0,f:0});
   $('rMac').hidden=!nm.length;
-  if(nm.length)$('rMac').textContent='Protein '+num(nt.p)+'g, carbs '+num(nt.c)+'g, fat '+num(nt.f)+'g'+(nm.length<d.m.length?' (snapped meals only)':'');
+  const naM=nm.filter(x=>x.n.na!=null),na=naM.reduce((a,x)=>a+x.n.na,0);
+  if(nm.length)$('rMac').textContent='Protein '+num(nt.p)+'g, carbs '+num(nt.c)+'g, fat '+num(nt.f)+'g'+(naM.length?'. Sodium '+num(na)+' of ~2,000 mg':'')+(nm.length<d.m.length?' (snapped or picked meals only)':'');
   summary();
+  prodList();
   if(!$('s-history').hidden)hist();
   //missed yesterday banner, pause and sound states
   const y=new Date();y.setDate(y.getDate()-1);const yk=ds(y);
@@ -731,7 +798,7 @@ function autoBackup(){if(!ai||!ui.cloud)return;clearTimeout(bkT);bkT=setTimeout(
 async function cloudBackup(manual){
   if(!ai||bkBusy||(!manual&&(ui.bkAt||0)>=savedAt))return;
   bkBusy=true;const at=savedAt;
-  try{await cloud({backup:await seal({cfg,days,at})});ui.bkAt=at;ui.bkTime=Date.now();ui.bkErr='';if(manual)toast('Backed up to your Cloudflare')}
+  try{await cloud({backup:await seal({cfg,days,prods,at})});ui.bkAt=at;ui.bkTime=Date.now();ui.bkErr='';if(manual)toast('Backed up to your Cloudflare')}
   catch(e){ui.bkErr=e.message;if(manual)toast('Cloud backup failed: '+e.message)}
   finally{bkBusy=false;saveUi();render()}
 }
@@ -746,7 +813,7 @@ $('cloudRs').addEventListener('click',async()=>{
     const j=await cloud({restore:true});if(!j.data){toast('No cloud backup yet.');return}
     let o;try{o=await unseal(j.data)}catch(e){toast("Can't unlock this backup. Was it made with a different app code?");return}
     if(!confirm('Replace the data on this phone with your cloud backup from '+new Date(o.at||0).toLocaleString()+'? Photos are not included.'))return;
-    cfg=o.cfg||null;days=o.days||{};save();toast('Restored from cloud');
+    cfg=o.cfg||null;days=o.days||{};prods=o.prods||prods;save();toast('Restored from cloud');
   }catch(e){toast('Restore failed: '+e.message)}
 });
 
@@ -765,7 +832,7 @@ function hist(){
     return `<details class="hday" data-k="${k}"><summary>
       <div class="hhead"><b>${esc(lbl)}</b><span class="hk">${num(kc)}${tg?' / '+num(tg):''} kcal</span></div>
       ${tg?`<div class="hbar"><i style="width:${Math.min(100,kc/tg*100)}%"></i></div>`:''}
-      <div class="hsub">${d.m.length} meal${d.m.length===1?'':'s'}${over}${nm.length?'. Protein '+num(nt.p)+'g, carbs '+num(nt.c)+'g, fat '+num(nt.f)+'g':''}</div>
+      <div class="hsub">${d.m.length} meal${d.m.length===1?'':'s'}${over}${nm.length?'. Protein '+num(nt.p)+'g, carbs '+num(nt.c)+'g, fat '+num(nt.f)+'g':''}${nm.some(x=>x.n.na!=null)?', sodium '+num(nm.reduce((a,x)=>a+(x.n.na||0),0))+' mg':''}</div>
       ${pics.length?`<div class="thumbs">${pics.map(x=>`<img data-id="${esc(x.p)}" alt="">`).join('')}</div>`:''}
     </summary><ul class="hmeals">${d.m.map(x=>`<li>${x.p?`<button data-view="${esc(x.p)}" data-cap="${esc(x.s+', '+num(x.k)+' kcal')}" aria-label="View photo of ${esc(x.s)}"><img data-id="${esc(x.p)}" alt=""></button>`:''}<span class="nm">${esc(x.s)}<small>${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}${x.n?' · P '+num(x.n.p)+'g C '+num(x.n.c)+'g F '+num(x.n.f)+'g':''}</small></span><span class="k">${num(x.k)}</span></li>`).join('')}</ul></details>`;
   }).join('');
@@ -782,6 +849,112 @@ $('hist').addEventListener('click',async e=>{
 });
 $('viewer').addEventListener('click',()=>{$('viewer').hidden=true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('viewer').hidden=true});
+
+//my products: starter list, numbers are typical values until you read the real label
+const SEEDP=[
+  {id:'sumo',name:'Sumo rice',variant:'Japanese rice',unit:'1 bowl cooked (~200 g)',k:260,p:5,c:57,f:1,na:2,icon:'rice'},
+  {id:'jasmine',name:'Jasmine rice',variant:'Fragrant rice',unit:'1 bowl cooked (~200 g)',k:260,p:5,c:57,f:1,na:2,icon:'rice'},
+  {id:'meehoon',name:'A1 mee hoon',variant:'Rice vermicelli',unit:'1 portion (~60 g dry)',k:215,p:4,c:49,f:1,na:10,icon:'noodle'},
+  {id:'yeemee',name:'Yee mee',variant:'Big pack',unit:'1 cake (~75 g dry)',k:337,p:8,c:56,f:9,na:75,icon:'noodle'},
+  {id:'osk',name:'OSK green tea',variant:'Tea bag, no sugar',unit:'1 cup',k:0,p:0,c:0,f:0,na:0,icon:'tea'},
+  {id:'boh',name:'BOH Teh Tarik',variant:'Original',unit:'1 sachet',k:90,p:0,c:17,f:3,na:50,icon:'sachet'},
+  {id:'egg',name:'Egg',variant:'',unit:'1 large egg',k:72,p:6,c:0,f:5,na:71,icon:'egg'},
+  {id:'sftofu',name:'Seafood tofu',variant:'',unit:'1 piece',k:40,p:3,c:2,f:2,na:120,icon:'tofu'}
+];
+const ICON={rice:'<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M6 11c1-3 3-4 6-4s5 1 6 4"/>',noodle:'<path d="M3 12h18a9 9 0 0 1-18 0z"/><path d="M7 9c1-2 2 2 3 0s2 2 3 0 2 2 3 0"/>',tea:'<path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/><path d="M9 3v3"/>',sachet:'<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 7h12M9 12h6"/>',egg:'<path d="M12 3c4 0 7 6 7 10a7 7 0 0 1-14 0c0-4 3-10 7-10z"/>',tofu:'<rect x="4" y="7" width="16" height="11" rx="2"/><path d="M4 11h16"/>',box:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M10 6v4"/>'};
+const P=()=>{if(!prods)prods=SEEDP.map(x=>({...x,src:'typical',uses:0}));return prods};
+const prodById=id=>P().find(p=>p.id===id);
+const pthumb=p=>`<span class="pthumb">${p.pic?`<img data-id="${esc(p.pic)}" alt="">`:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[p.icon]||ICON.box}</svg>`}</span>`;
+const qf=q=>q===0.5?'½':Number.isInteger(q)?String(q):Math.floor(q)+'½';
+const step=p=>p.icon==='rice'||p.icon==='noodle'?0.5:1;
+function fillPics(root){if(idb)root.querySelectorAll('img[data-id]').forEach(async im=>{const u=await picUrl(im.dataset.id).catch(()=>null);if(u)im.src=u})}
+//plate: products picked in the snap screen
+function plateSum(){
+  const t={k:0,p:0,c:0,f:0,na:0};
+  for(const[id,q]of Object.entries(plate)){const p=prodById(id);if(!p||!q)continue;t.k+=p.k*q;t.p+=p.p*q;t.c+=p.c*q;t.f+=p.f*q;t.na+=p.na*q}
+  for(const x in t)t[x]=Math.round(t[x]);return t;
+}
+function renderPlate(){
+  const list=[...P()].sort((a,b)=>(b.uses||0)-(a.uses||0));
+  $('prodPick').innerHTML=list.map(p=>`<button class="pchip${plate[p.id]?' on':''}" data-add="${esc(p.id)}">${pthumb(p)}${esc(p.name)}<small>${num(p.k)} kcal</small></button>`).join('');
+  const ids=Object.keys(plate).filter(id=>plate[id]>0);
+  $('plateList').innerHTML=ids.map(id=>{const p=prodById(id);return `<div class="prow"><span class="pn">${esc(p.name)}<small>${esc(p.unit)}, ${num(p.k*plate[id])} kcal</small></span><button data-dec="${esc(id)}" aria-label="Less ${esc(p.name)}">−</button><b>${qf(plate[id])}</b><button data-inc="${esc(id)}" aria-label="More ${esc(p.name)}">+</button></div>`}).join('');
+  const t=plateSum();$('plateLog').hidden=!ids.length;$('plateLog').textContent='Log plate: '+num(t.k)+' kcal';
+  fillPics($('prodPick'));
+}
+$('sizeSheet').addEventListener('click',e=>{
+  const a=e.target.closest('[data-add]'),inc=e.target.closest('[data-inc]'),dec=e.target.closest('[data-dec]');
+  if(a){const p=prodById(a.dataset.add);plate[p.id]=(plate[p.id]||0)+1;buzz(10);renderPlate()}
+  if(inc){const p=prodById(inc.dataset.inc);plate[p.id]+=step(p);renderPlate()}
+  if(dec){const p=prodById(dec.dataset.dec);plate[p.id]=Math.max(0,plate[p.id]-step(p));if(!plate[p.id])delete plate[p.id];renderPlate()}
+});
+$('plateLog').addEventListener('click',async()=>{
+  const ids=Object.keys(plate).filter(id=>plate[id]>0);if(!ids.length)return;
+  const t=plateSum(),name=ids.map(id=>prodById(id).name+(plate[id]!==1?' ×'+qf(plate[id]):'')).join(', ').slice(0,80);
+  ids.forEach(id=>{const p=prodById(id);p.uses=(p.uses||0)+1});
+  const n={p:t.p,c:t.c,f:t.f,na:t.na};
+  if(!pending){closeSheets();logMeal(t.k,name,null,$('prodsBtn'),n);return}
+  //your first snap of a product becomes its picture
+  const blob=pending,id='p'+Date.now(),one=ids.length===1&&prodById(ids[0]);closeSheets();
+  try{await putPic(id,blob);if(one&&!one.pic)one.pic=id;logMeal(t.k,name,id,$('fabSnap'),n)}catch(err){toast('Photo not saved: '+err.message)}
+});
+//order tab: pick products without a photo
+$('prodsBtn').addEventListener('click',()=>{pending=null;plate={};$('prevWrap').hidden=true;$('aiBox').hidden=true;$('sizeTitle').textContent='What did you eat?';renderPlate();openSheet('sizeSheet')});
+//me tab: product list and editor
+function prodList(){
+  $('prodList').innerHTML=P().map(p=>`<div class="plist">${pthumb(p)}<span class="pi"><b>${esc(p.name)}</b><span class="src${p.src==='label'?' lbl':''}">${p.src==='label'?'from label':'typical'}</span><small>${esc([p.variant,p.unit].filter(Boolean).join(', '))}: ${num(p.k)} kcal, sodium ${num(p.na)} mg</small></span><button data-pedit="${esc(p.id)}">Edit</button></div>`).join('');
+  fillPics($('prodList'));
+}
+function openProd(p){
+  editProd=p||{id:'u'+Date.now(),name:'',variant:'',unit:'1 serving',k:0,p:0,c:0,f:0,na:0,icon:'box',src:'typical',uses:0,isNew:true};
+  const q=editProd;$('prodTitle').textContent=q.isNew?'New product':'Edit product';
+  $('prodSrc').textContent=q.src==='label'?'Numbers read from the nutrition label.':'Typical numbers. Tap Read label and snap the nutrition table for exact ones.';
+  $('pName').value=q.name;$('pVar').value=q.variant||'';$('pUnit').value=q.unit;$('pK').value=q.k;$('pP').value=q.p;$('pC').value=q.c;$('pF').value=q.f;$('pNa').value=q.na;
+  $('pThumb').outerHTML=pthumb(q).replace('class="pthumb"','class="pthumb" id="pThumb"');fillPics($('prodSheet'));
+  $('pDel').hidden=!!q.isNew;openSheet('prodSheet');
+}
+$('prodList').addEventListener('click',e=>{const b=e.target.closest('[data-pedit]');if(b)openProd(prodById(b.dataset.pedit))});
+$('prodNew').addEventListener('click',()=>openProd(null));
+$('pSave').addEventListener('click',()=>{
+  const q=editProd,n=$('pName').value.trim();if(!n){toast('Give the product a name.');$('pName').focus();return}
+  Object.assign(q,{name:n.slice(0,60),variant:$('pVar').value.trim().slice(0,60),unit:$('pUnit').value.trim().slice(0,40)||'1 serving',k:Math.max(0,Math.round(+$('pK').value||0)),p:Math.max(0,+$('pP').value||0),c:Math.max(0,+$('pC').value||0),f:Math.max(0,+$('pF').value||0),na:Math.max(0,Math.round(+$('pNa').value||0))});
+  if(q.isNew){delete q.isNew;P().push(q)}
+  closeSheets();save();toast('Saved '+q.name);
+});
+$('pDel').addEventListener('click',()=>{const q=editProd;if(!q||!confirm('Delete '+q.name+' from your products?'))return;prods=P().filter(p=>p!==q);closeSheets();save();toast('Deleted '+q.name)});
+$('pPicBtn').addEventListener('click',()=>$('prodPicIn').click());
+$('prodPicIn').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!editProd)return;
+  try{const id='prod-'+Date.now();await putPic(id,await shrink(f,512));editProd.pic=id;$('pThumb').outerHTML=pthumb(editProd).replace('class="pthumb"','class="pthumb" id="pThumb"');fillPics($('prodSheet'));toast('Photo set, tap Save product')}
+  catch(err){toast('Photo failed: '+err.message)}
+});
+//read a nutrition label with photo ai
+let labelInto=null;
+$('prodLabel').addEventListener('click',()=>{if(!ai){toast('Turn on Photo AI first, it reads the label.');return}labelInto=null;$('labelPic').click()});
+$('pReadBtn').addEventListener('click',()=>{if(!ai){toast('Turn on Photo AI first, it reads the label.');return}labelInto=editProd;$('labelPic').click()});
+$('labelPic').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  toast('Reading the label…');
+  try{
+    const j=await cloud({label:true,image:await b64(await shrink(f,1024))});
+    const nm=j.brand&&!j.name.toLowerCase().includes(j.brand.toLowerCase())?j.brand+' '+j.name:j.name;
+    //same product already saved? update it instead of adding a copy
+    const key=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const same=!labelInto&&P().find(p=>key(p.name)===key(nm)||(key(nm).length>3&&(key(p.name).includes(key(nm))||key(nm).includes(key(p.name)))));
+    const q=labelInto||same||{id:'u'+Date.now(),icon:'box',uses:0,isNew:true};
+    Object.assign(q,{name:(nm||q.name||'Product').slice(0,60),variant:[j.variant,j.pack].filter(Boolean).join(', ').slice(0,60)||q.variant||'',unit:j.serving||q.unit||'1 serving',k:j.kcal,p:j.protein,c:j.carbs,f:j.fat,na:j.sodium,src:j.from_label?'label':'typical'});
+    if(!labelInto&&!same)q.isNew=true;
+    openProd(q);
+    toast(j.from_label?'Label read. Check the numbers, then Save.':"Couldn't see a nutrition table, so these are estimates. Try a clearer photo of the back.");
+  }catch(err){toast('Label read failed: '+err.message)}
+});
+//photo ai result can be saved as a product
+async function aiToProduct(){
+  if(!aiRes)return;
+  const q={id:'u'+Date.now(),name:aiRes.food.slice(0,60),variant:'',unit:'1 serving',k:aiRes.kcal,p:aiRes.protein||0,c:aiRes.carbs||0,f:aiRes.fat||0,na:aiRes.sodium||0,icon:'box',src:'typical',uses:1};
+  if(pending){try{const id='prod-'+Date.now();await putPic(id,await shrink(pending,512));q.pic=id}catch(e){}}
+  P().push(q);save();toast('Saved to My products. Read its label in Me for exact numbers.');
+}
 
 //tabs
 function show(name){
@@ -845,7 +1018,7 @@ function celebrate(msg,stamp,sub){confetti();buzz([18,40,18,40,35]);sfx.win();to
 //sheets
 let lastFocus=null;
 function openSheet(id){lastFocus=document.activeElement;$('scrim').hidden=false;$(id).hidden=false;$(id).querySelector('button,input').focus()}
-function closeSheets(){$('prevWrap').classList.remove('scan');$('scrim').hidden=true;$('sizeSheet').hidden=true;$('kcalSheet').hidden=true;$('editSheet').hidden=true;pending=null;pendingFile=null;aiImg=null;aiImgFor=null;aiNote='';if(lastFocus)lastFocus.focus()}
+function closeSheets(){$('prevWrap').classList.remove('scan');$('scrim').hidden=true;$('sizeSheet').hidden=true;$('kcalSheet').hidden=true;$('editSheet').hidden=true;$('prodSheet').hidden=true;plate={};editProd=null;pending=null;pendingFile=null;aiImg=null;aiImgFor=null;aiNote='';if(lastFocus)lastFocus.focus()}
 $('scrim').addEventListener('click',closeSheets);
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeSheets));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
@@ -901,7 +1074,7 @@ $('pic').addEventListener('change',async e=>{
     const id='p'+Date.now();try{await putPic(id,blob);m.p=id;save();toast('Photo added')}catch(err){toast('Photo not saved: '+err.message)}
     return;
   }
-  pending=blob;$('prev').src=URL.createObjectURL(blob);openSheet('sizeSheet');buzz(15);sfx.shutter();
+  pending=blob;plate={};$('prevWrap').hidden=false;$('sizeTitle').textContent='How big was it?';renderPlate();$('prev').src=URL.createObjectURL(blob);openSheet('sizeSheet');buzz(15);sfx.shutter();
   const pw=$('prevWrap');pw.classList.remove('flash');void pw.offsetWidth;pw.classList.add('flash');pendingFile=f;aiAsk(f);
 });
 async function logPending(k,s,n){
@@ -909,8 +1082,9 @@ async function logPending(k,s,n){
   const blob=pending,id='p'+Date.now();closeSheets();
   try{await putPic(id,blob);logMeal(k,s,id,$('fabSnap'),n)}catch(err){toast('Photo not saved: '+err.message)}
 }
-$('sizes').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)logPending(+b.dataset.k,b.dataset.s)});
-$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food,aiRes.protein!=null?{p:aiRes.protein,c:aiRes.carbs,f:aiRes.fat}:null);if(e.target.closest('#aiRetry')&&pending)aiAsk(pendingFile||pending);
+$('sizes').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;if(pending)logPending(+b.dataset.k,b.dataset.s);else{closeSheets();logMeal(+b.dataset.k,b.dataset.s,null,$('prodsBtn'))}});
+$('aiBox').addEventListener('click',e=>{if(e.target.closest('#aiSaveP'))aiToProduct();
+  if(e.target.closest('#aiLog')&&aiRes)logPending(aiRes.kcal,aiRes.food,aiRes.protein!=null?{p:aiRes.protein,c:aiRes.carbs,f:aiRes.fat,na:aiRes.sodium}:null);if(e.target.closest('#aiRetry')&&pending)aiAsk(pendingFile||pending);
   if(e.target.closest('#aiFix')&&pending){const v=$('aiNoteIn').value.trim();if(!v){$('aiNoteIn').focus();return}aiNote=v;aiAsk(pendingFile||pending)}});
 $('aiBox').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='aiNoteIn'){e.preventDefault();$('aiFix').click()}});
 
@@ -952,7 +1126,7 @@ async function aiAsk(blob){
     const dbg=ui.debug?`<span class="dbg">Took ${tot.toFixed(1)}s: photo prep ${tPrep.toFixed(1)}s, upload and Worker ${Math.max(0,tot-tPrep-gem).toFixed(1)}s, Gemini ${gem.toFixed(1)}s (${esc(j.model||'?')}, ${Math.round(aiImg.length*3/4/1024)} KB)</span>`:'';
     if(!(j.kcal>0)){box.innerHTML="That doesn't look like food. Pick a size if it is, or say what it is."+fix()+dbg;return}
     aiRes=j;
-    box.innerHTML=`<b>${esc(j.food)}</b>, about ${num(j.kcal)} kcal <span class="sure">(${esc(j.sure)} confidence)</span>${j.protein!=null?`<span class="macs">Protein ${num(j.protein)} g, carbs ${num(j.carbs)} g, fat ${num(j.fat)} g</span>`:''}<button class="btn" id="aiLog">Log ${num(j.kcal)} kcal</button>${fix()}${dbg}`;
+    box.innerHTML=`<b>${esc(j.food)}</b>, about ${num(j.kcal)} kcal <span class="sure">(${esc(j.sure)} confidence)</span>${j.protein!=null?`<span class="macs">Protein ${num(j.protein)} g, carbs ${num(j.carbs)} g, fat ${num(j.fat)} g${j.sodium!=null?`, sodium ${num(j.sodium)} mg`:''}</span>`:''}<button class="btn" id="aiLog">Log ${num(j.kcal)} kcal</button><button class="save" id="aiSaveP">Packaged product? Save to My products</button>${fix()}${dbg}`;
     document.querySelectorAll('#sizes button').forEach(b=>b.classList.toggle('pick',b.dataset.s===j.size));
   }catch(err){
     if(seq!==aiSeq)return;
@@ -1043,8 +1217,8 @@ $('wBtn').addEventListener('click',()=>{if(saveStats('w',8000)){$('welcome').hid
 const toData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 $('bkBtn').addEventListener('click',async()=>{
   const pics={};
-  if(idb)for(const d of Object.values(days))for(const m of d.m)if(m.p){const b=await getPic(m.p).catch(()=>null);if(b)pics[m.p]=await toData(b)}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,cfg,days,pics})],{type:'application/json'}));
+  if(idb){const ids=[...Object.values(days).flatMap(d=>d.m.map(m=>m.p)),...(prods||[]).map(p=>p.pic)].filter(Boolean);for(const id of ids){const b=await getPic(id).catch(()=>null);if(b)pics[id]=await toData(b)}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,cfg,days,prods,pics})],{type:'application/json'}));
   a.download='fatloss-backup-'+today()+'.json';a.click();toast('Backup downloaded');
 });
 $('rsBtn').addEventListener('click',()=>$('rsFile').click());
@@ -1053,7 +1227,7 @@ $('rsFile').addEventListener('change',async e=>{
   try{
     const o=JSON.parse(await f.text());if(!o.days)throw new Error('this is not a backup file');
     if(!confirm('Replace everything on this phone with this backup?'))return;
-    cfg=o.cfg||null;days=o.days;
+    cfg=o.cfg||null;days=o.days;prods=o.prods||prods;
     if(idb&&o.pics)for(const[id,u]of Object.entries(o.pics))if(String(u).startsWith('data:image/'))await putPic(id,await (await fetch(u)).blob());
     save();toast('Backup restored');
   }catch(err){toast('Restore failed: '+err.message)}
@@ -1062,7 +1236,7 @@ $('rsFile').addEventListener('change',async e=>{
 //start
 load();render();aiShow();
 //version comes from this page itself, so it always matches what you see
-const BUILD=16;
+const BUILD=17;
 $('ver').textContent='App version: v'+BUILD;
 if(ui.ver&&ui.ver!==BUILD)toast('Updated to v'+BUILD);
 if(ui.ver!==BUILD){ui.ver=BUILD;saveUi()}
